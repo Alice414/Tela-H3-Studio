@@ -145,6 +145,7 @@ async def _static_no_cache_middleware(request: Request, call_next):
 app.include_router(workspace_router)
 app.include_router(generation_router)
 app.include_router(system_ops_router)
+app.include_router(canvas_router)
 
 
 # ==============================================================================

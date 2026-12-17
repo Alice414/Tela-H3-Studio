@@ -3416,6 +3416,7 @@
   "队列中有一项任务失败": "A queued task failed",
   "请查看日志": "check the logs",
   "tab.upscale": "Upscale",
+  "tab.canvas": "Canvas",
   "一键下载配套超分包": "One-click download upscaler bundle in Models",
   "上传黑白遮罩": "Upload B&W mask",
   "下载任务已取消": "Download canceled",

@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/static/css/components.css?v=0.5.3" />
 <link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.3" />
 <link rel="stylesheet" href="/static/i18n.css?v=0.5.3" />
+<link rel="stylesheet" href="/static/canvas/tela-canvas.css?v=0.5.3-canvas.1" />
 <script data-compat-init>
 (() => {
   if (typeof Object.hasOwn !== 'function') {
@@ -101,6 +102,7 @@
     <button class="task-tab" id="tab-video" data-i18n-key="tab.video" title="视频生成" onclick="setTask('video')">视频生成</button>
     <button class="task-tab" id="tab-image" data-i18n-key="tab.image" title="超清生图" onclick="setTask('image')">超清生图</button>
     <button class="task-tab" id="tab-upscale" data-i18n-key="tab.upscale" title="高清超分" onclick="setTask('upscale')">高清超分</button>
+    <button class="task-tab" id="tab-canvas" data-i18n-key="tab.canvas" title="无限画布" onclick="openTelaCanvas()">∞ 无限画布</button>
   </nav>
 
   <div class="top-r">
@@ -4011,6 +4013,7 @@
   </div>
 </div>
 
+<script src="/static/canvas/tela-canvas.js?v=0.5.3-canvas.1" defer></script>
 <script type="importmap">
 {
   "imports": {

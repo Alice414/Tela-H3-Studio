@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from studio.routes.canvas_routes import router as canvas_router
 from studio.routes.generation_routes import (
     api_ai_write_prompt,
     api_analyze_media,
@@ -90,6 +91,7 @@ from studio.routes.workspace_routes import (
 )
 
 __all__ = [
+    "canvas_router",
     "api_ai_write_prompt",
     "api_analyze_media",
     "api_build_refmod",
