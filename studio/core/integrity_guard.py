@@ -44,7 +44,6 @@ TEXT_HASH_EXTENSIONS: frozenset[str] = frozenset({
 PROTECTED_RELATIVE_PATHS: tuple[str, ...] = (
     "run_tela.py",
     "启动Tela创作中台.bat",
-    "启动Tela创作中台.sh",
     "studio/STUDIO_LICENSE.txt",
     "studio/bootstrap.sh",
     "studio/core/integrity_guard.py",

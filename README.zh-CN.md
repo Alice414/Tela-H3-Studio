@@ -223,11 +223,11 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 3. **Windows 启动**：双击 `启动Tela创作中台.bat`。它会自动查找或下载便携 Python、安装界面依赖并打开窗口。工作期间请保持黑色命令行窗口开启。
 4. **Linux 快速启动（公测版）**：
-   - Windows 与 Linux 共用同一份单一发布压缩包，解压后在目录内执行：
+   - Windows 与 Linux 共用同一份单一发布压缩包，解压后在目录内执行（首次运行会自动在根目录生成 `./启动Tela创作中台.sh` 快捷脚本）：
      ```bash
-     chmod +x 启动Tela创作中台.sh studio/bootstrap.sh && ./启动Tela创作中台.sh
+     chmod +x studio/bootstrap.sh && bash studio/bootstrap.sh
      ```
-   - 如需指定自定义引擎路径，可通过环境变量覆盖 `TELA_ROOT` 或 `TELA_EXE`（例如 `TELA_ROOT=/path/to/tela ./启动Tela创作中台.sh`）。
+   - 如需指定自定义引擎路径，可通过环境变量覆盖 `TELA_ROOT` 或 `TELA_EXE`（例如 `TELA_ROOT=/path/to/tela bash studio/bootstrap.sh`）。
 5. 点击顶部的「模型管家」：
    - **多卡用户**：先在「运行显卡设备 (`--device`)」选中目标显卡，界面会自动按该卡架构给出精度推荐（如 RTX 50 系自动高亮 `NVFP4`）。
    - **已有 ComfyUI**：填入 ComfyUI 目录并点「关联 / 扫描目录」，零空间复用已有 H3 模型。

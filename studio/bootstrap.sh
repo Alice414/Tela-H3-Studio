@@ -10,6 +10,18 @@ export PYTHONUTF8=1
 export PYTHONIOENCODING=utf-8
 export TELA_ROOT_DIR="$ROOT_DIR"
 
+# Auto-create top-level convenience launcher on Linux release-zip installs
+# (kept outside the zip root so pre-v0.5.4 self-updaters never reject the archive).
+if [[ ! -f "$ROOT_DIR/启动Tela创作中台.sh" ]]; then
+  cat >"$ROOT_DIR/启动Tela创作中台.sh" <<'EOF' || true
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec bash "$ROOT_DIR/studio/bootstrap.sh" "$@"
+EOF
+  chmod +x "$ROOT_DIR/启动Tela创作中台.sh" 2>/dev/null || true
+fi
+
 echo "============================================================"
 echo "  Tela Studio v0.5.4 (Linux Beta)"
 echo "============================================================"

@@ -56,13 +56,13 @@ class LinuxLauncherAndIntegrityTests(unittest.TestCase):
 
     def test_integrity_updater_and_build_release_linux_entries(self):
         self.assertIn(".sh", integrity_guard.TEXT_HASH_EXTENSIONS)
-        self.assertIn("启动Tela创作中台.sh", integrity_guard.PROTECTED_RELATIVE_PATHS)
+        self.assertNotIn("启动Tela创作中台.sh", integrity_guard.PROTECTED_RELATIVE_PATHS)
         self.assertIn("studio/bootstrap.sh", integrity_guard.PROTECTED_RELATIVE_PATHS)
-        self.assertEqual(len(integrity_guard.PROTECTED_RELATIVE_PATHS), 11)
+        self.assertEqual(len(integrity_guard.PROTECTED_RELATIVE_PATHS), 10)
 
         self.assertIn("启动Tela创作中台.sh", updater.ALLOWED_TOP_FILES)
-        self.assertIn("启动Tela创作中台.sh", build_release.TOP_LEVEL_FILES)
-        self.assertIn("启动Tela创作中台.sh", build_release.REQUIRED_IN_ZIP)
+        self.assertNotIn("启动Tela创作中台.sh", build_release.TOP_LEVEL_FILES)
+        self.assertNotIn("启动Tela创作中台.sh", build_release.REQUIRED_IN_ZIP)
         self.assertIn("studio/bootstrap.sh", build_release.REQUIRED_IN_ZIP)
         self.assertIn("docs/infinite-canvas.md", build_release.DOC_FILES)
 
@@ -103,9 +103,20 @@ class LinuxLauncherAndIntegrityTests(unittest.TestCase):
                 build_release.build_zip(fake_root, out_zip)
 
             with zipfile.ZipFile(out_zip, "r") as zf:
-                for sh_name in ("启动Tela创作中台.sh", "studio/bootstrap.sh"):
-                    zi = zf.getinfo(sh_name)
-                    self.assertEqual((zi.external_attr >> 16) & 0o100755, 0o100755, f"{sh_name} mode={oct(zi.external_attr >> 16)}")
+                names = set(zf.namelist())
+                self.assertNotIn("启动Tela创作中台.sh", names)
+                zi = zf.getinfo("studio/bootstrap.sh")
+                self.assertEqual((zi.external_attr >> 16) & 0o100755, 0o100755, f"studio/bootstrap.sh mode={oct(zi.external_attr >> 16)}")
+                # Legacy <= v0.5.3 updater whitelist compatibility guard
+                v053_top = {
+                    "README.md", "README.zh-CN.md", "CHANGELOG.md", "CHANGELOG.zh-CN.md",
+                    "LICENSE", "requirements.txt", "run_tela.py", "启动Tela创作中台.bat",
+                }
+                for name in names:
+                    self.assertTrue(
+                        name in v053_top or name.startswith(("studio/", "docs/")),
+                        f"Archive entry {name!r} would be rejected by v0.5.3 self-updater",
+                    )
 
 
 class LinuxContextHardwareAndRoutesTests(unittest.TestCase):

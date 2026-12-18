@@ -29,8 +29,13 @@ TOP_LEVEL_FILES = (
     "requirements.txt",
     "run_tela.py",
     "启动Tela创作中台.bat",
-    "启动Tela创作中台.sh",
 )
+
+# Frozen pre-v0.5.4 self-updater whitelist contract (v0.4.9–v0.5.3).
+# Every entry inside Tela-H3-Studio-v*.zip MUST satisfy this whitelist so existing
+# installations can self-update cleanly using their currently installed updater.py.
+LEGACY_UPDATER_ALLOWED_TOP_FILES: frozenset[str] = frozenset(TOP_LEVEL_FILES)
+LEGACY_UPDATER_ALLOWED_PREFIXES: tuple[str, ...] = ("studio/", "docs/")
 
 DOC_FILES = (
     "docs/I18N.md",
@@ -47,7 +52,6 @@ REQUIRED_IN_ZIP = (
     "requirements.txt",
     "run_tela.py",
     "启动Tela创作中台.bat",
-    "启动Tela创作中台.sh",
     "studio/__init__.py",
     "studio/STUDIO_LICENSE.txt",
     "studio/app.py",
@@ -210,6 +214,14 @@ def build_zip(root: Path, output_path: Path | None = None) -> Path:
                 )
             ):
                 raise RuntimeError(f"Forbidden runtime file leaked into release archive: {name}")
+            if (
+                name not in LEGACY_UPDATER_ALLOWED_TOP_FILES
+                and not any(name.startswith(pref) for pref in LEGACY_UPDATER_ALLOWED_PREFIXES)
+            ):
+                raise RuntimeError(
+                    f"Archive entry {name!r} would be rejected by pre-v0.5.4 self-updaters; "
+                    "keep new launchers/assets inside studio/ or docs/."
+                )
 
     sha256 = hashlib.sha256(out.read_bytes()).hexdigest()
     if str(ROOT) not in sys.path:

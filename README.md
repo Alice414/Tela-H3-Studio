@@ -109,11 +109,11 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 3. **Windows**: Double-click `启动Tela创作中台.bat`. Keep the background console window open while using the workbench.
 4. **Linux Quick Start (Public Beta)**:
-   - Run the following in your extracted folder (same single release zip works for both Windows and Linux):
+   - Run the following in your extracted folder (same single release zip works for both Windows and Linux; first run also creates `./启动Tela创作中台.sh` in the root folder):
      ```bash
-     chmod +x 启动Tela创作中台.sh studio/bootstrap.sh && ./启动Tela创作中台.sh
+     chmod +x studio/bootstrap.sh && bash studio/bootstrap.sh
      ```
-   - Optional overrides: set `TELA_ROOT` or `TELA_EXE` if your `tela` binary lives outside `bin/tela` or `tela-linux-x86_64-*` (for example, `TELA_ROOT=/path/to/tela ./启动Tela创作中台.sh`).
+   - Optional overrides: set `TELA_ROOT` or `TELA_EXE` if your `tela` binary lives outside `bin/tela` or `tela-linux-x86_64-*` (for example, `TELA_ROOT=/path/to/tela bash studio/bootstrap.sh`).
 5. Click **Models** (模型管家) in the top bar:
    - **Multi-GPU users**: Pick your preferred GPU from **Active GPU Device (`--device`)** first so precision recommendations (e.g., `NVFP4` on RTX 50 series vs. `INT4` on RTX 30/40 series) match that card.
    - **Existing ComfyUI users**: Point to your ComfyUI models folder and click **Link / Scan** to reuse MiniMax-H3 weights with zero extra disk usage.
