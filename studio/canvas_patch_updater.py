@@ -19,21 +19,31 @@ import threading
 import zipfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
 _SYSTEM_PROXY_CACHE: dict[str, str] | None = None
 
 from studio.core.context import OUTPUT_DIR, ROOT_DIR, app_attr
+from studio.core.integrity_guard import PROTECTED_RELATIVE_PATHS
 
 MANIFEST_URL = (
     "https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json"
 )
 
-ALLOWED_PREFIXES: tuple[str, ...] = (
-    "studio/static/canvas/",
-    "studio/static/js/modals/",
-)
+ALLOWED_PREFIXES: tuple[str, ...] = ("studio/static/canvas/",)
+LEGACY_SKIPPED_ARCHIVE_PATHS: frozenset[str] = frozenset({
+    "studio/static/js/modals/system-modals.js",
+})
+PROTECTED_SET: frozenset[str] = frozenset(PROTECTED_RELATIVE_PATHS)
+ALLOWED_DOWNLOAD_HOSTS: frozenset[str] = frozenset({
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "raw.githubusercontent.com",
+    "codeload.github.com",
+})
 ALLOWED_SUFFIXES: frozenset[str] = frozenset({
     ".js", ".css", ".json", ".svg", ".png", ".jpg", ".jpeg", ".webp",
     ".gif", ".ico", ".woff", ".woff2", ".ttf",
@@ -160,7 +170,7 @@ def _normalize_relpath(raw: str) -> str | None:
 
 
 def _is_allowed_relpath(rel: str, allowed_files: set[str] | None) -> bool:
-    if not rel:
+    if not rel or rel in PROTECTED_SET:
         return False
     parts = rel.split("/")
     if any(p in FORBIDDEN_PARTS for p in parts):
@@ -189,9 +199,18 @@ def _write_last_result() -> None:
     tmp.replace(paths["last_result"])
 
 
+def get_canvas_asset_stamp() -> str:
+    targets = (
+        Path(ROOT_DIR) / "studio/static/canvas/tela-canvas.js",
+        Path(ROOT_DIR) / "studio/static/canvas/tela-canvas.css",
+    )
+    max_mtime = max((int(p.stat().st_mtime) for p in targets if p.is_file()), default=0)
+    return str(max_mtime) if max_mtime > 0 else ""
+
+
 def get_status() -> dict[str, Any]:
     with _lock:
-        return dict(_state)
+        return {**_state, "asset_stamp": get_canvas_asset_stamp()}
 
 
 def _fetch_manifest() -> dict[str, Any]:
@@ -235,7 +254,16 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest().lower()
 
 
+def _validate_download_url(url: str) -> str:
+    cleaned = (url or "").strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in ALLOWED_DOWNLOAD_HOSTS:
+        raise ValueError("补丁包下载地址不受信任，仅允许 GitHub 官方 HTTPS 地址。")
+    return cleaned
+
+
 def _download(url: str, dst: Path, expected_total: int = 0) -> None:
+    url = _validate_download_url(url)
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_suffix(".zip.part")
     done = 0
@@ -284,6 +312,8 @@ def _validate_archive(archive: Path, expected_sha: str, allowed_files: set[str])
             if unix_mode == 0o120000:
                 raise ValueError(f"补丁包包含不安全的符号链接：{info.filename}")
             rel = _normalize_relpath(info.filename)
+            if rel in LEGACY_SKIPPED_ARCHIVE_PATHS:
+                continue
             if not rel or not _is_allowed_relpath(rel, allowed_files or None):
                 raise ValueError(f"补丁包包含不在白名单内的文件路径：{info.filename}")
             total_uncompressed += max(0, int(info.file_size))
@@ -329,10 +359,10 @@ def _backup_files(rel_files: list[str], version: str) -> dict[str, Any]:
     tmp.replace(backup_zip)
 
     meta_path = backup_zip.with_suffix(".json")
-    meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-    _prune_old_backups()
     metadata["backup_zip"] = str(backup_zip)
     metadata["meta_path"] = str(meta_path)
+    meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+    _prune_old_backups()
     return metadata
 
 
@@ -363,6 +393,8 @@ def _extract_to_staging(archive: Path, allowed_files: set[str]) -> list[str]:
             if info.is_dir():
                 continue
             rel = _normalize_relpath(info.filename)
+            if rel in LEGACY_SKIPPED_ARCHIVE_PATHS:
+                continue
             if not rel or not _is_allowed_relpath(rel, allowed_files or None):
                 raise ValueError(f"补丁包包含非法路径：{info.filename}")
             out_path = (staging / rel).resolve()
@@ -422,7 +454,10 @@ def _restore_backup(backup: dict[str, Any], created: list[Path] | None = None) -
                 shutil.copyfileobj(src, out)
             os.replace(tmp, dst)
     for rel in backup.get("missing_files") or []:
-        target = (root / rel).resolve()
+        norm = _normalize_relpath(str(rel))
+        if not norm or not _is_allowed_relpath(norm, None):
+            continue
+        target = (root / norm).resolve()
         if target.is_relative_to(root):
             target.unlink(missing_ok=True)
 
@@ -436,6 +471,8 @@ def list_backups() -> list[dict[str, Any]]:
         try:
             data = json.loads(meta.read_text(encoding="utf-8"))
             zip_path = meta.with_suffix(".zip")
+            data["backup_zip"] = str(zip_path)
+            data["meta_path"] = str(meta)
             data["size_kb"] = round(zip_path.stat().st_size / 1024.0, 1) if zip_path.is_file() else 0
             out.append(data)
         except Exception:
@@ -482,6 +519,7 @@ def install_patch() -> dict[str, Any]:
         allowed_files = _allowed_file_set(manifest)
         if not asset_url:
             raise ValueError("补丁清单尚未提供可下载的补丁包，暂不能安装。")
+        asset_url = _validate_download_url(asset_url)
         if not expected_sha:
             raise ValueError("补丁包缺少 SHA-256 校验值，安全起见已拒绝安装。")
 
@@ -529,6 +567,8 @@ def rollback_patch(backup_name: str) -> dict[str, Any]:
     backup = backups.get(name)
     if not backup:
         raise ValueError("找不到指定的画布补丁备份。")
+    if not Path(backup.get("backup_zip") or "").is_file():
+        raise ValueError("找不到画布补丁备份压缩包，无法回滚。")
 
     _set_state(phase="rollback", pct=20, message="正在恢复备份的画布文件…", ok=False, error="")
     try:

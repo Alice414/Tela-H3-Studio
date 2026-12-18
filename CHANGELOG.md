@@ -12,10 +12,14 @@ All notable changes to **Tela Studio** are documented in this file.
 - **Automatic `--metadata sidecar` Switch ([Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80), thanks [@mytoop](https://github.com/mytoop))**:
   - Automatically switches `--metadata embed` to standalone `.json` (`--metadata sidecar`) on Windows when long prompts or storyboard scripts risk overflowing FFmpeg's command-line limit (`WinError 206`) during final MP4 muxing, with clean staged/temp `.json` sidecar handling and localized preflight notice.
 
-### Experimental Infinite Canvas Fixes
+### Experimental Infinite Canvas Enhancements & Fixes
 - **Light-Theme Dark Controls & AI Prompt Expansion State ([PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79), [PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81), thanks [@Alice414](https://github.com/Alice414))**:
   - Fixed Infinite Canvas dark form control colors being overridden when the main workbench uses Light Theme.
   - Exposed `globalThis.__telaState` so Infinite Canvas AI prompt expansion reads active workspace state reliably.
+- **Author Attribution Badge & Non-Commercial Notice ([PR #83](https://github.com/panxxpan/Tela-H3-Studio/pull/83), thanks [@Alice414](https://github.com/Alice414))**:
+  - Added the Infinite Canvas author attribution badge and non-commercial notice (`Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！`).
+- **Experimental Infinite Canvas Patch Checker, Verified Updater & One-Click Rollback ([PR #84](https://github.com/panxxpan/Tela-H3-Studio/pull/84), thanks [@Alice414](https://github.com/Alice414))**:
+  - Added an experimental Infinite Canvas independent patch checker, SHA-256 verified updater, automatic backup, and one-click rollback — hardened in Studio to write strictly under `studio/static/canvas/` (skipping core `studio/static/js/modals/` files, enforcing an official GitHub HTTPS host allowlist, and using dynamic asset cache-busting stamps).
 
 ### Stage Privacy Collapse, Searchable LoRA Dropdowns & Doc Sync
 - **Persistent Collapse & Viewport-Clamped Wide LoRA Dropdowns ([Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77), thanks [@244972866](https://github.com/244972866))**:

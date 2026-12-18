@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,13 +14,14 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import studio.app as studio_app
-from studio import schemas
+from studio import canvas_patch_updater, schemas
 from studio.compilers import specs_features
 from studio.core import config_store, context as core_context, hardware_doctor
 from studio.services import generation_runner
@@ -516,6 +518,142 @@ class ArchitectureAndUiContractsV055Tests(unittest.TestCase):
                 1800,
                 f"{js_file.relative_to(ROOT)} has {line_count} lines (must be <= 1800)",
             )
+
+
+class CanvasPatchUpdaterSecurityTests(unittest.TestCase):
+    def test_is_allowed_relpath_restricts_strictly_to_canvas(self):
+        for rejected in (
+            "studio/static/js/modals/anti-resale.js",
+            "studio/static/js/modals/system-modals.js",
+            "studio/static/js/modals/other.js",
+            "studio/static/index.html",
+            "../escape.js",
+        ):
+            self.assertFalse(canvas_patch_updater._is_allowed_relpath(rejected, None), rejected)
+            self.assertFalse(
+                canvas_patch_updater._is_allowed_relpath(rejected, {rejected}),
+                rejected,
+            )
+
+        for accepted in (
+            "studio/static/canvas/tela-canvas.js",
+            "studio/static/canvas/tela-canvas.css",
+        ):
+            self.assertTrue(canvas_patch_updater._is_allowed_relpath(accepted, None), accepted)
+            self.assertTrue(
+                canvas_patch_updater._is_allowed_relpath(accepted, {accepted}),
+                accepted,
+            )
+
+    def test_validate_download_url_allows_only_official_github_https(self):
+        valid_url = (
+            "https://github.com/Alice414/tela-infinite-canvas/releases/download/"
+            "v1.0.1/canvas-patch-v1.0.1.zip"
+        )
+        self.assertEqual(canvas_patch_updater._validate_download_url(valid_url), valid_url)
+        self.assertEqual(
+            canvas_patch_updater._validate_download_url(f"  {valid_url}  "),
+            valid_url,
+        )
+
+        for bad_url in (
+            "http://github.com/Alice414/tela-infinite-canvas/releases/download/v1.0.1/canvas-patch-v1.0.1.zip",
+            "https://127.0.0.1/a.zip",
+            "https://evil.example.com/a.zip",
+        ):
+            with self.assertRaises(ValueError, msg=bad_url):
+                canvas_patch_updater._validate_download_url(bad_url)
+
+        with patch.object(canvas_patch_updater.requests, "get") as mock_get:
+            with self.assertRaises(ValueError):
+                canvas_patch_updater._download("https://evil.example.com/a.zip", Path("unused.zip"))
+            mock_get.assert_not_called()
+
+    def test_archive_skips_legacy_system_modals_and_rolls_back_canvas_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp_root = Path(td) / "root"
+            tmp_out = Path(td) / "output"
+            canvas_dir = tmp_root / "studio" / "static" / "canvas"
+            modals_dir = tmp_root / "studio" / "static" / "js" / "modals"
+            canvas_dir.mkdir(parents=True, exist_ok=True)
+            modals_dir.mkdir(parents=True, exist_ok=True)
+
+            orig_js = "/* original tela-canvas.js */\n"
+            orig_css = "/* original tela-canvas.css */\n"
+            orig_modals = "/* protected system-modals.js */\n"
+            patched_js = "/* patched tela-canvas.js v1.0.1 */\n"
+            patched_css = "/* patched tela-canvas.css v1.0.1 */\n"
+
+            js_path = canvas_dir / "tela-canvas.js"
+            css_path = canvas_dir / "tela-canvas.css"
+            modals_path = modals_dir / "system-modals.js"
+            js_path.write_text(orig_js, encoding="utf-8")
+            css_path.write_text(orig_css, encoding="utf-8")
+            modals_path.write_text(orig_modals, encoding="utf-8")
+
+            archive_path = Path(td) / "patch.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("studio/static/canvas/tela-canvas.js", patched_js)
+                zf.writestr("studio/static/canvas/tela-canvas.css", patched_css)
+                zf.writestr("studio/static/js/modals/system-modals.js", "/* malicious overwrite */")
+            archive_sha = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+
+            allowed_files = {
+                "studio/static/canvas/tela-canvas.js",
+                "studio/static/canvas/tela-canvas.css",
+                "studio/static/js/modals/system-modals.js",
+            }
+
+            with (
+                patch.object(canvas_patch_updater, "ROOT_DIR", tmp_root),
+                patch.object(canvas_patch_updater, "OUTPUT_DIR", tmp_out),
+                patch.dict(canvas_patch_updater._state, dict(canvas_patch_updater._state), clear=True),
+            ):
+                info = canvas_patch_updater._validate_archive(archive_path, archive_sha, allowed_files)
+                self.assertEqual(
+                    info["files"],
+                    [
+                        "studio/static/canvas/tela-canvas.css",
+                        "studio/static/canvas/tela-canvas.js",
+                    ],
+                )
+
+                backup = canvas_patch_updater._backup_files(info["files"], "1.0.1")
+                self.assertEqual(
+                    sorted(backup["existing_files"]),
+                    [
+                        "studio/static/canvas/tela-canvas.css",
+                        "studio/static/canvas/tela-canvas.js",
+                    ],
+                )
+
+                staged = canvas_patch_updater._extract_to_staging(archive_path, allowed_files)
+                self.assertEqual(staged, info["files"])
+                staging_dir = tmp_out / "cache" / "canvas-patch" / "staging"
+                self.assertFalse((staging_dir / "studio" / "static" / "js" / "modals" / "system-modals.js").exists())
+
+                applied = canvas_patch_updater._apply_staging(staging_dir, info["files"], backup)
+                self.assertEqual(applied, info["files"])
+                self.assertEqual(js_path.read_text(encoding="utf-8"), patched_js)
+                self.assertEqual(css_path.read_text(encoding="utf-8"), patched_css)
+                self.assertEqual(modals_path.read_text(encoding="utf-8"), orig_modals)
+
+                rb = canvas_patch_updater.rollback_patch(backup["backup_name"])
+                self.assertTrue(rb["ok"])
+                self.assertEqual(js_path.read_text(encoding="utf-8"), orig_js)
+                self.assertEqual(css_path.read_text(encoding="utf-8"), orig_css)
+                self.assertEqual(modals_path.read_text(encoding="utf-8"), orig_modals)
+
+    def test_get_status_includes_non_empty_asset_stamp_and_system_modals_line_limit(self):
+        status = canvas_patch_updater.get_status()
+        self.assertIn("asset_stamp", status)
+        self.assertIsInstance(status["asset_stamp"], str)
+        self.assertTrue(status["asset_stamp"].isdigit(), status)
+        self.assertGreater(int(status["asset_stamp"]), 0)
+
+        sys_modals = ROOT / "studio" / "static" / "js" / "modals" / "system-modals.js"
+        line_count = len(sys_modals.read_text(encoding="utf-8").splitlines())
+        self.assertLessEqual(line_count, 1800, f"system-modals.js has {line_count} lines")
 
 
 if __name__ == "__main__":

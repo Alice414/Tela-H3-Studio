@@ -1542,11 +1542,18 @@ let _expCanvasLoadPromise = null;
 
 export async function openExperimentalCanvas() {
   try {
+    let patchStamp = '';
+    if (!document.getElementById('telaCanvasCss') || typeof globalThis.openTelaCanvas !== 'function') {
+      try {
+        const st = await callApiJson('/canvas/patch/status');
+        if (st?.asset_stamp) patchStamp = '&p=' + encodeURIComponent(String(st.asset_stamp));
+      } catch {}
+    }
     if (!document.getElementById('telaCanvasCss')) {
       const link = document.createElement('link');
       link.id = 'telaCanvasCss';
       link.rel = 'stylesheet';
-      link.href = '/static/canvas/tela-canvas.css?v=0.5.5';
+      link.href = '/static/canvas/tela-canvas.css?v=0.5.5' + patchStamp;
       (document.head || document.documentElement || document.body)?.appendChild?.(link);
     }
     if (typeof globalThis.openTelaCanvas !== 'function') {
@@ -1557,7 +1564,7 @@ export async function openExperimentalCanvas() {
           if (!script) {
             script = document.createElement('script');
             script.id = 'telaCanvasJs';
-            script.src = '/static/canvas/tela-canvas.js?v=0.5.5';
+            script.src = '/static/canvas/tela-canvas.js?v=0.5.5' + patchStamp;
             script.async = true;
           }
           const cleanup = () => {

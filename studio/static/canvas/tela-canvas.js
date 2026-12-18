@@ -3900,14 +3900,14 @@
       <div class="tc-topbar">
         <div class="tc-logo"><span class="tc-mark">∞</span><span>Tela 无限画布</span></div>
         <span class="tc-beta-banner" title="实验性测试功能">实验性测试功能 (Beta) · 数据仅存本地，生产任务请以主工作台为准</span>
-        <span class="tc-credit" title="版权署名">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</span>
+        <span class="tc-credit" title="Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</span>
         <input id="tcProject" class="tc-project" value="未命名画布" />
         <div class="tc-top-actions">
           <button class="tc-btn" id="tcFit">适应画布</button>
           <button class="tc-btn" id="tcExport">导出</button>
           <button class="tc-btn" id="tcImport">导入</button>
           <button class="tc-btn danger" id="tcClear">清空</button>
-          <button class="tc-btn" id="tcUpdateCheck" title="检查画布补丁更新"><span class="tc-update-dot" hidden>!</span><span>检查更新</span></button>
+          <button class="tc-btn tc-update-btn" id="tcUpdateCheck" title="检查画布补丁更新"><span class="tc-update-dot" hidden>!</span><span>检查更新</span></button>
           <button class="tc-btn primary" id="tcClose">返回 Tela</button>
         </div>
       </div>

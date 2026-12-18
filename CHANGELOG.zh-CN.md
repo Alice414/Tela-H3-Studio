@@ -12,10 +12,14 @@
 - **自动切换 `--metadata sidecar`（[Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)，感谢 [@mytoop](https://github.com/mytoop)）**：
   - 在 Windows 下当提示词或分镜脚本较长、可能导致最终合成 MP4 时触发 FFmpeg 命令行超长报错（`WinError 206`）时，自动将 `--metadata embed` 切换为独立 `.json` 文件（`--metadata sidecar`），并完善中转/临时 sidecar 文件清理与多语言提示。
 
-### 实验性无限画布修复
+### 实验性无限画布增强与修复
 - **浅色主题暗色表单与 AI 扩写状态暴露（[PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79)、[PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81)，感谢 [@Alice414](https://github.com/Alice414)）**：
   - 修复主工作台开启浅色主题时覆盖无限画布暗色表单控件样式的问题。
   - 暴露 `globalThis.__telaState` 运行时状态，修复无限画布 AI 扩写提示词读取状态异常。
+- **作者署名徽章与禁止商用倒卖声明（[PR #83](https://github.com/panxxpan/Tela-H3-Studio/pull/83)，感谢 [@Alice414](https://github.com/Alice414)）**：
+  - 为无限画布新增作者署名徽章与非商用提示（`Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！`）。
+- **实验性无限画布独立补丁检查、校验更新与一键回滚（[PR #84](https://github.com/panxxpan/Tela-H3-Studio/pull/84)，感谢 [@Alice414](https://github.com/Alice414)）**：
+  - 新增实验性无限画布独立补丁检查、SHA-256 校验更新、自动备份与一键回滚；Studio 侧加固为严格限定写入 `studio/static/canvas/`（跳过核心 `studio/static/js/modals/` 文件，强制校验 GitHub 官方 HTTPS 下载源并启用动态静态资源防缓存时间戳）。
 
 ### 舞台隐私折叠、宽幅 LoRA 下拉与文档同步
 - **持久化收起状态与视口贴合宽幅单行 LoRA 下拉（[Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77)，感谢 [@244972866](https://github.com/244972866)）**：
