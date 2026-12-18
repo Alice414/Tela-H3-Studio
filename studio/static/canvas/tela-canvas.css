@@ -94,6 +94,40 @@
 .tc-node-body input,.tc-node-body textarea,.tc-node-body select,.tc-node-body button,.tc-node-body video,.tc-node-body audio,.tc-node-body img{cursor:auto;}
 .tc-node-body .tc-chip,.tc-node-body .tc-mini,.tc-node-body .tc-generate,.tc-node-body .tc-stage-open{cursor:pointer;}
 #telaCanvasOverlay{color-scheme:dark;}
+#telaCanvasOverlay input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#telaCanvasOverlay textarea,
+#telaCanvasOverlay select{
+  color-scheme:dark;
+  background-color:#111827 !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+  caret-color:#f8fafc !important;
+  border-color:#343d52 !important;
+}
+#telaCanvasOverlay input::placeholder,
+#telaCanvasOverlay textarea::placeholder{
+  color:#7f8aa3 !important;
+  -webkit-text-fill-color:#7f8aa3 !important;
+  opacity:1 !important;
+}
+#telaCanvasOverlay input::selection,
+#telaCanvasOverlay textarea::selection{
+  background:rgba(124,108,255,.38) !important;
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+}
+#telaCanvasOverlay select option{
+  background:#111827 !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+}
+#telaCanvasOverlay input:-webkit-autofill,
+#telaCanvasOverlay textarea:-webkit-autofill,
+#telaCanvasOverlay select:-webkit-autofill{
+  -webkit-box-shadow:0 0 0 1000px #111827 inset !important;
+  -webkit-text-fill-color:#f8fafc !important;
+  caret-color:#f8fafc !important;
+}
 .tc-field{display:flex;flex-direction:column;gap:5px;min-width:0;}
 .tc-label{font-size:10.5px;font-weight:800;color:#aeb8cc;letter-spacing:.04em;text-transform:uppercase;}
 .tc-input,.tc-textarea,.tc-select{
