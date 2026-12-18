@@ -4,7 +4,7 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.2';
+  const PATCH_CURRENT_VERSION = '1.0.3';
   const PATCH_MANIFEST_URL = 'https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json';
   const PATCH_REPO_URL = 'https://github.com/Alice414/tela-infinite-canvas';
   const patchUpdate = {
@@ -325,9 +325,15 @@
             if (patchStatusTimer) clearInterval(patchStatusTimer);
             patchStatusTimer = null;
             if (st.ok) {
-              toast('画布补丁安装完成', 'success');
+              // 磁盘补丁已替换，但当前页面仍运行旧版内置版本号；直接标记为最新，
+              // 避免再用旧版本号复查而误报“发现新补丁”。刷新页面后新内置版本号生效。
+              patchUpdate.updateAvailable = false;
+              patchUpdate.compatible = true;
+              patchUpdate.status = 'latest';
+              patchUpdate.install.phase = 'done';
+              renderPatchUpdate();
+              toast('画布补丁安装完成，刷新页面后生效', 'success');
               void loadPatchBackups();
-              void checkPatchUpdate({ silent: true });
             }
           }
         } catch (err) {

@@ -31,6 +31,7 @@
   background:#f59e0b;color:#171106;font-size:10px;font-weight:900;line-height:1;
   box-shadow:0 0 0 3px rgba(245,158,11,.22);
 }
+.tc-update-dot[hidden]{display:none;}
 .tc-update-btn.has-update{border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.13);color:#fcd34d;}
 .tc-update-mask{
   position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:24px;
@@ -105,12 +106,12 @@
 .tc-node{
   position:absolute; width:min(348px, calc(100vw - 28px)); min-height:118px; border-radius:14px;
   background:linear-gradient(180deg,#171c29,#121621); border:1px solid #2a3142;
-  box-shadow:0 16px 42px rgba(0,0,0,.34); overflow:visible; user-select:none;
+  box-shadow:0 16px 42px rgba(0,0,0,.34); overflow:visible; user-select:none; z-index:1;
   -webkit-user-select:none; -webkit-user-drag:none;
 }
 .tc-node input,.tc-node textarea,.tc-node select{user-select:text;-webkit-user-select:text;}
 .tc-node img,.tc-node video,.tc-node audio{ -webkit-user-drag:none; user-select:none; }
-.tc-node.selected{border-color:#8072ff;box-shadow:0 0 0 2px rgba(124,108,255,.28),0 18px 48px rgba(0,0,0,.42);}
+.tc-node.selected{border-color:#8072ff;box-shadow:0 0 0 2px rgba(124,108,255,.28),0 18px 48px rgba(0,0,0,.42);z-index:10;}
 .tc-node.running{border-color:#38bdf8;}
 .tc-node.done{border-color:#22c55e;}
 .tc-node.error{border-color:#ef4444;}
