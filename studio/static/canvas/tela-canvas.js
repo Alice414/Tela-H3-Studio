@@ -4,7 +4,7 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.1';
+  const PATCH_CURRENT_VERSION = '1.0.2';
   const PATCH_MANIFEST_URL = 'https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json';
   const PATCH_REPO_URL = 'https://github.com/Alice414/tela-infinite-canvas';
   const patchUpdate = {
@@ -756,7 +756,7 @@
     const head = `
       <div class="tc-node-head" title="拖动移动；按住 Alt 拖动可复制节点">
         <span class="tc-node-icon">${TYPE_META[n.type].icon}</span>
-        <input class="tc-node-title" value="${esc(d.title)}" data-field="title" aria-label="节点名称" />
+        <span class="tc-node-title" data-field="title" title="双击重命名">${esc(d.title)}</span>
         <span class="tc-node-status">${esc(statusText)}</span>
         <button class="tc-node-close" data-act="delete-node" title="删除节点">×</button>
         <span class="tc-port out" data-port="out" title="拖出连线"></span>
@@ -3139,13 +3139,16 @@
       let ids = selectedNodeIds();
       if (additive) {
         ids = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id];
-      } else {
+      } else if (!(ids.includes(id) && ids.length > 1)) {
         ids = [id];
       }
       selectNodes(ids, id);
-      const dragInteractive = e.target.closest('input,button,select,textarea,a,video,audio,img,.tc-media,.tc-result-strip,.tc-param-panel,.tc-ref-list,.tc-script-table,.tc-chips,.tc-player');
+      const dragInteractive = e.target.closest('input,button,select,textarea,a,.tc-param-panel,.tc-ref-list,.tc-script-table,.tc-chips,.tc-result-strip,.tc-player');
+      const mediaDragSource = (nodeEl.dataset.nodeType === 'asset' || nodeEl.dataset.nodeType === 'audio')
+        && !!e.target.closest('.tc-media,img,video,audio');
       const canDragFromBody = (e.target.closest('.tc-node-head') && !dragInteractive)
-        || (e.target.closest('.tc-node-body') && !dragInteractive);
+        || (e.target.closest('.tc-node-body') && !dragInteractive)
+        || mediaDragSource;
       if (canDragFromBody) {
         e.preventDefault();
         const positions = new Map();
@@ -3161,26 +3164,27 @@
 
     if (e.target.closest('.tc-edge-hit,.tc-edge-path')) return;
 
-    if (e.ctrlKey || e.metaKey) {
+    if (e.button === 1) {
       e.preventDefault();
-      const rect = stage.getBoundingClientRect();
-      drag = {
-        type: 'marquee',
-        startX: e.clientX,
-        startY: e.clientY,
-        rect,
-        initialIds: selectedNodeIds(),
-        moved: false
-      };
-      marqueeEl?.classList.add('show');
-      updateMarquee(e);
+      selectNodes([], null);
+      drag = { type: 'pan', sx: e.clientX, sy: e.clientY, ox: state.view.x, oy: state.view.y };
+      stage.classList.add('panning');
       try { stage.setPointerCapture?.(e.pointerId); } catch (_) {}
       return;
     }
 
-    selectNodes([], null);
-    drag = { type: 'pan', sx: e.clientX, sy: e.clientY, ox: state.view.x, oy: state.view.y };
-    stage.classList.add('panning');
+    e.preventDefault();
+    const rect = stage.getBoundingClientRect();
+    drag = {
+      type: 'marquee',
+      startX: e.clientX,
+      startY: e.clientY,
+      rect,
+      initialIds: selectedNodeIds(),
+      moved: false
+    };
+    marqueeEl?.classList.add('show');
+    updateMarquee(e);
     try { stage.setPointerCapture?.(e.pointerId); } catch (_) {}
   }
 
@@ -3276,7 +3280,55 @@
     world?.querySelectorAll('.tc-group.long-pressing').forEach(el => el.classList.remove('long-pressing'));
   }
 
+  function startRenameTitle(nodeEl, n) {
+    const titleEl = nodeEl.querySelector('.tc-node-title');
+    if (!titleEl || titleEl.tagName === 'INPUT') return;
+    const input = document.createElement('input');
+    input.className = 'tc-node-title';
+    input.value = n.data.title || '';
+    input.dataset.field = 'title';
+    input.setAttribute('aria-label', '节点名称');
+    titleEl.replaceWith(input);
+    input.focus();
+    input.select();
+    let finished = false;
+    const toSpan = () => {
+      const span = document.createElement('span');
+      span.className = 'tc-node-title';
+      span.dataset.field = 'title';
+      span.title = '双击重命名';
+      span.textContent = n.data.title || '';
+      input.replaceWith(span);
+    };
+    const commit = () => {
+      if (finished) return;
+      finished = true;
+      const next = input.value.trim();
+      if (next) n.data.title = next;
+      saveState();
+      toSpan();
+    };
+    const cancel = () => {
+      if (finished) return;
+      finished = true;
+      toSpan();
+    };
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', ev => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+    });
+    input.addEventListener('mousedown', ev => ev.stopPropagation());
+  }
+
   function onDblClick(e) {
+    const titleEl = e.target.closest('.tc-node-title');
+    if (titleEl && titleEl.tagName !== 'INPUT') {
+      const nodeEl = titleEl.closest('.tc-node');
+      const n = nodeEl ? getNode(nodeEl.dataset.nodeId) : null;
+      if (n) { e.preventDefault(); startRenameTitle(nodeEl, n); return; }
+    }
     if (e.target.closest('.tc-node,.tc-topbar,.tc-leftbar,.tc-zoombar,.tc-menu')) return;
     const p = screenToWorld(e.clientX, e.clientY);
     showMenu(e.clientX, e.clientY);
@@ -3965,7 +4017,7 @@
         <button type="button" class="tc-btn danger" id="tcDeleteSelected">删除</button>
         <button type="button" class="tc-btn" id="tcClearSelection">取消选择</button>
       </div>
-      <div class="tc-hint">双击空白添加节点 · Ctrl+左键框选/点选，框选后可创建分组 · Alt+拖动节点复制 · 拖动右侧圆点连线 · 滚轮缩放 · 空白拖动平移 · Delete 删除</div>
+      <div class="tc-hint">左键空白拖框多选 · 中键空白拖动平移 · Ctrl/单击加选 · 双击节点标题重命名 · 素材节点按住左键或中键拖动 · Alt+拖动节点复制 · 拖动右侧圆点连线 · 滚轮缩放 · Delete 删除</div>
       <div class="tc-update-mask" id="tcUpdateModal" hidden>
         <div class="tc-update-dialog" role="dialog" aria-modal="true" aria-label="画布补丁更新">
           <div class="tc-update-h">
