@@ -16,7 +16,12 @@
     updateAvailable: false,
     compatible: true,
     reason: '',
-    error: ''
+    error: '',
+    assetUrl: '',
+    expectedSha256: '',
+    manifestFiles: [],
+    install: { phase: 'idle', pct: 0, message: '', ok: false, error: '', backupName: '' },
+    backups: []
   };
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -164,6 +169,12 @@
     const notes = $('#tcUpdateNotes', canvas);
     const applyBtn = $('#tcUpdateApply', canvas);
     const releaseLink = $('#tcUpdateRelease', canvas);
+    const progressWrap = $('#tcUpdateProgressWrap', canvas);
+    const progressBar = $('#tcUpdateProgressBar', canvas);
+    const progressText = $('#tcUpdateProgressText', canvas);
+    const progressMsg = $('#tcUpdateProgressMsg', canvas);
+    const backupsWrap = $('#tcUpdateBackupsWrap', canvas);
+    const backupsList = $('#tcUpdateBackupsList', canvas);
     if (!btn || !badge) return;
 
     btn.classList.toggle('has-update', patchUpdate.updateAvailable && patchUpdate.compatible);
@@ -203,7 +214,37 @@
     const hasNotes = !!patchUpdate.notes && patchUpdate.notes.trim();
     if (notesWrap) notesWrap.hidden = !hasNotes;
     if (notes) notes.textContent = patchUpdate.notes;
-    if (applyBtn) applyBtn.hidden = !(patchUpdate.updateAvailable && patchUpdate.compatible);
+
+    const installing = ['checking', 'downloading', 'validating', 'backup', 'applying', 'rollback'].includes(patchUpdate.install.phase);
+    if (applyBtn) {
+      applyBtn.hidden = !(patchUpdate.updateAvailable && patchUpdate.compatible);
+      applyBtn.disabled = installing;
+      applyBtn.textContent = installing ? '正在处理…' : '下载并安装补丁';
+    }
+
+    if (progressWrap) {
+      const showProgress = installing || patchUpdate.install.phase === 'done' || patchUpdate.install.phase === 'error';
+      progressWrap.hidden = !showProgress;
+      if (progressBar) progressBar.style.width = `${Math.max(0, Math.min(100, Number(patchUpdate.install.pct) || 0))}%`;
+      if (progressText) progressText.textContent = `${Math.max(0, Math.min(100, Number(patchUpdate.install.pct) || 0))}%`;
+      if (progressMsg) progressMsg.textContent = patchUpdate.install.message || patchUpdate.install.error || '';
+    }
+
+    if (backupsWrap && backupsList) {
+      const hasBackups = Array.isArray(patchUpdate.backups) && patchUpdate.backups.length > 0;
+      backupsWrap.hidden = !hasBackups;
+      if (hasBackups) {
+        backupsList.innerHTML = patchUpdate.backups.map(b => {
+          const name = esc(b.backup_name || '');
+          const time = esc(b.created_at || '');
+          const size = Number(b.size_kb || 0).toFixed(1);
+          return `<div class="tc-update-backup-row">
+            <div><strong>${name}</strong><span class="sub">${time} · ${size} KB</span></div>
+            <button type="button" class="tc-btn" data-patch-rollback="${name}">回滚</button>
+          </div>`;
+        }).join('');
+      }
+    }
   }
 
   async function checkPatchUpdate({ silent = false } = {}) {
@@ -220,6 +261,9 @@
       patchUpdate.latest = String(manifest.latest_version || '').replace(/^v/i, '');
       patchUpdate.notes = String(manifest.release_notes || '');
       patchUpdate.releaseUrl = String(manifest.release_url || PATCH_REPO_URL);
+      patchUpdate.assetUrl = String(manifest.asset_url || '');
+      patchUpdate.expectedSha256 = String(manifest.expected_sha256 || manifest.sha256 || '');
+      patchUpdate.manifestFiles = Array.isArray(manifest.files) ? manifest.files.map(String) : [];
       const compatibility = checkPatchCompatibility(manifest);
       patchUpdate.compatible = compatibility.ok;
       patchUpdate.reason = compatibility.reason;
@@ -237,11 +281,88 @@
     renderPatchUpdate();
   }
 
+  let patchStatusTimer = null;
+
+  async function syncPatchInstallStatus() {
+    const status = await apiJson('/canvas/patch/status');
+    patchUpdate.install = {
+      phase: status.phase || 'idle',
+      pct: Number(status.pct) || 0,
+      message: status.message || '',
+      ok: !!status.ok,
+      error: status.error || '',
+      backupName: status.backup_name || ''
+    };
+    renderPatchUpdate();
+    return status;
+  }
+
+  async function loadPatchBackups() {
+    try {
+      const res = await apiJson('/canvas/patch/backups');
+      patchUpdate.backups = res.backups || [];
+    } catch {
+      patchUpdate.backups = [];
+    }
+    renderPatchUpdate();
+  }
+
+  async function installPatch() {
+    if (!canvas) return;
+    if (!patchUpdate.assetUrl) {
+      toast('补丁包尚未发布，暂不能安装。');
+      return;
+    }
+    patchUpdate.install = { phase: 'downloading', pct: 0, message: '正在请求安装补丁…', ok: false, error: '', backupName: '' };
+    renderPatchUpdate();
+    try {
+      await apiJson('/canvas/patch/install', { method: 'POST', body: '{}' });
+      if (patchStatusTimer) clearInterval(patchStatusTimer);
+      patchStatusTimer = setInterval(async () => {
+        try {
+          const st = await syncPatchInstallStatus();
+          if (['done', 'error'].includes(st.phase)) {
+            if (patchStatusTimer) clearInterval(patchStatusTimer);
+            patchStatusTimer = null;
+            if (st.ok) {
+              toast('画布补丁安装完成', 'success');
+              void loadPatchBackups();
+              void checkPatchUpdate({ silent: true });
+            }
+          }
+        } catch (err) {
+          if (patchStatusTimer) clearInterval(patchStatusTimer);
+          patchStatusTimer = null;
+          patchUpdate.install = { phase: 'error', pct: 0, message: '', ok: false, error: err.message || String(err), backupName: '' };
+          renderPatchUpdate();
+          toast('补丁安装失败：' + (patchUpdate.install.error));
+        }
+      }, 900);
+    } catch (err) {
+      patchUpdate.install = { phase: 'error', pct: 0, message: '', ok: false, error: err.message || String(err), backupName: '' };
+      renderPatchUpdate();
+      toast('补丁安装失败：' + patchUpdate.install.error);
+    }
+  }
+
+  async function rollbackPatch(backupName) {
+    if (!backupName) return;
+    try {
+      await apiJson('/canvas/patch/rollback', { method: 'POST', body: JSON.stringify({ backup_name: backupName }) });
+      toast('已回滚到选定备份', 'success');
+      void loadPatchBackups();
+      void checkPatchUpdate({ silent: true });
+    } catch (err) {
+      toast('回滚失败：' + (err.message || err));
+    }
+  }
+
   function openPatchUpdateModal() {
     if (!canvas) return;
     $('#tcUpdateModal', canvas).hidden = false;
     renderPatchUpdate();
     void checkPatchUpdate({ silent: false });
+    void loadPatchBackups();
   }
 
   function closePatchUpdateModal() {
@@ -3871,7 +3992,15 @@
                 <button type="button" class="tc-btn primary" id="tcUpdateApply" hidden>下载并安装补丁</button>
                 <a class="tc-btn" id="tcUpdateRelease" href="${PATCH_REPO_URL}" target="_blank" rel="noopener">前往补丁仓库 ↗</a>
               </div>
-              <div class="sub tc-update-safe">本地测试阶段：暂不自动覆盖文件。正式补丁需校验 SHA-256、文件路径白名单、备份旧版，并确认兼容当前 Tela 工作台版本。</div>
+              <div id="tcUpdateProgressWrap" hidden>
+                <div class="tc-update-progress-head"><span id="tcUpdateProgressMsg">准备安装…</span><span id="tcUpdateProgressText">0%</span></div>
+                <div class="tc-update-progress-track"><div class="tc-update-progress-bar" id="tcUpdateProgressBar" style="width:0%"></div></div>
+              </div>
+              <div id="tcUpdateBackupsWrap" hidden>
+                <div class="lbl"><span>本地旧版备份（一键回滚）</span></div>
+                <div class="tc-update-backups" id="tcUpdateBackupsList"></div>
+              </div>
+              <div class="sub tc-update-safe">安装前会校验 SHA-256 与文件路径白名单，自动备份当前画布文件；失败或异常时可从备份回滚。</div>
             </div>
           </div>
         </div>
@@ -3996,7 +4125,11 @@
     $('#tcUpdateClose', canvas).addEventListener('click', closePatchUpdateModal);
     $('#tcUpdateRefresh', canvas).addEventListener('click', () => checkPatchUpdate({ silent: false }));
     $('#tcUpdateModal', canvas).addEventListener('click', e => { if (e.target === $('#tcUpdateModal', canvas)) closePatchUpdateModal(); });
-    $('#tcUpdateApply', canvas).addEventListener('click', () => toast('补丁安装接口仍在测试阶段，请先从补丁仓库查看版本说明。'));
+    $('#tcUpdateApply', canvas).addEventListener('click', () => void installPatch());
+    $('#tcUpdateBackupsList', canvas).addEventListener('click', e => {
+      const btn = e.target.closest('[data-patch-rollback]');
+      if (btn) void rollbackPatch(btn.dataset.patchRollback);
+    });
 
     $$('[data-add]', canvas).forEach(b => b.addEventListener('click', () => {
       const r = stage.getBoundingClientRect();

@@ -13,6 +13,12 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from studio.canvas_patch_updater import (
+    start_install,
+    list_backups,
+    rollback_patch,
+    get_status,
+)
 from studio.core.context import OUTPUT_DIR, ROOT_DIR, UPLOAD_DIR, app_attr
 from studio.i18n import message, request_language
 from studio.task_queue import KIND_TO_FOLDER
@@ -55,6 +61,10 @@ class CanvasExportAssetsReq(BaseModel):
     files: list[CanvasExportFileItem] = []
     destination: str = ""
     destination_type: str = "file"  # file | folder
+
+
+class CanvasPatchRollbackReq(BaseModel):
+    backup_name: str = ""
 
 
 def _is_within_dir(candidate: Path, root: Path) -> bool:
@@ -284,6 +294,32 @@ def export_assets(req: CanvasExportAssetsReq) -> dict[str, Any]:
     except OSError as exc:
         raise HTTPException(status_code=500, detail=f"批量导出失败：{exc}") from exc
     return {"ok": True, "count": len(copied), "folder": str(dest_dir)}
+
+
+@router.get("/patch/status")
+def canvas_patch_status() -> dict[str, Any]:
+    return get_status()
+
+
+@router.post("/patch/install")
+def canvas_patch_install() -> dict[str, Any]:
+    try:
+        return start_install()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.get("/patch/backups")
+def canvas_patch_backups() -> dict[str, Any]:
+    return {"ok": True, "backups": list_backups()}
+
+
+@router.post("/patch/rollback")
+def canvas_patch_rollback(req: CanvasPatchRollbackReq) -> dict[str, Any]:
+    try:
+        return rollback_patch(req.backup_name)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 __all__ = [

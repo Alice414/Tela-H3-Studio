@@ -56,6 +56,13 @@
 .tc-update-notes{margin:0;min-height:64px;max-height:180px;overflow:auto;padding:10px;border:1px solid #252c3c;border-radius:10px;background:#0b0e15;color:#c7cedd;font-size:12px;line-height:1.55;white-space:pre-wrap;}
 .tc-update-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .tc-update-safe{line-height:1.45;color:#8b95aa;}
+.tc-update-progress-head{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#c7cedd;margin-bottom:6px;}
+.tc-update-progress-track{height:8px;border-radius:999px;background:#1b2231;overflow:hidden;border:1px solid #252c3c;}
+.tc-update-progress-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#7c6cff);transition:width .25s ease;}
+.tc-update-backups{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+.tc-update-backup-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #252c3c;border-radius:10px;background:#0b0e15;}
+.tc-update-backup-row strong{display:block;font-size:12px;color:#e6ebf5;}
+.tc-update-backup-row .sub{display:block;font-size:11px;color:#8b95aa;margin-top:2px;}
 @media (max-width:640px){.tc-update-versions{gap:8px;}.tc-update-dialog{padding:0;}}
 .tc-btn{
   height:32px; padding:0 11px; border:1px solid #2a3142; background:#151a27; color:#d7dce8;
