@@ -4,7 +4,7 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.0';
+  const PATCH_CURRENT_VERSION = '1.0.1';
   const PATCH_MANIFEST_URL = 'https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json';
   const PATCH_REPO_URL = 'https://github.com/Alice414/tela-infinite-canvas';
   const patchUpdate = {
