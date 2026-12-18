@@ -88,17 +88,52 @@ def _prepare_render_out_path(out_path: Path) -> tuple[Path, bool]:
     return stage_path, True
 
 
+def _tela_sidecar_pairs(src_media: Path, dst_media: Path) -> list[tuple[Path, Path]]:
+    """Returns candidate tela `--metadata sidecar` JSON paths (excluding `.meta.json`)."""
+    src_meta = src_media.with_suffix(".meta.json")
+    dst_meta = dst_media.with_suffix(".meta.json")
+    candidates = [
+        (Path(f"{src_media}.json"), Path(f"{dst_media}.json")),
+        (src_media.with_suffix(".json"), dst_media.with_suffix(".json")),
+    ]
+    pairs: list[tuple[Path, Path]] = []
+    for src_sc, dst_sc in candidates:
+        if (
+            src_sc == src_meta
+            or dst_sc == dst_meta
+            or src_sc.name.lower().endswith(".meta.json")
+            or dst_sc.name.lower().endswith(".meta.json")
+        ):
+            continue
+        if (src_sc, dst_sc) not in pairs:
+            pairs.append((src_sc, dst_sc))
+    return pairs
+
+
+def _move_with_copy_fallback(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.move(str(src), str(dst))
+    except OSError:
+        shutil.copy2(str(src), str(dst))
+        src.unlink(missing_ok=True)
+
+
+def _cleanup_media_and_sidecars(media_path: Path) -> None:
+    media_path.unlink(missing_ok=True)
+    for sidecar_path, _ in _tela_sidecar_pairs(media_path, media_path):
+        sidecar_path.unlink(missing_ok=True)
+
+
 def _finalize_render_out_path(tela_target: Path, final_out_path: Path, staged: bool) -> None:
     if not staged:
         return
     if not tela_target.is_file():
         return
-    final_out_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        shutil.move(str(tela_target), str(final_out_path))
-    except OSError:
-        shutil.copy2(str(tela_target), str(final_out_path))
-        tela_target.unlink(missing_ok=True)
+    _move_with_copy_fallback(tela_target, final_out_path)
+    for src_sc, dst_sc in _tela_sidecar_pairs(tela_target, final_out_path):
+        if src_sc.is_file() and src_sc != dst_sc:
+            _move_with_copy_fallback(src_sc, dst_sc)
 
 
 def _write_utf8_prompt_file(prefix: str, prompt_text: str) -> Path:
@@ -571,9 +606,9 @@ def _execute_planned_tela_cmds(
             _finalize_render_out_path(tela_out_path, out_path, is_staged)
     finally:
         if stage2_tmp_p is not None:
-            stage2_tmp_p.unlink(missing_ok=True)
+            _cleanup_media_and_sidecars(stage2_tmp_p)
         if is_staged:
-            tela_out_path.unlink(missing_ok=True)
+            _cleanup_media_and_sidecars(tela_out_path)
     return rc
 
 
@@ -1803,6 +1838,7 @@ __all__ = [
     "_stage_tela_input_path",
     "_stage_tela_mask_spec",
     "_stage_tela_ref_spec",
+    "_tela_sidecar_pairs",
     "_unwrap_nested_swap_prompt",
     "_worker_gen_image",
     "_worker_gen_swap",

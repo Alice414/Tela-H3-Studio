@@ -226,12 +226,67 @@ export function syncGalleryActiveCard() {
 
 export function selectGalleryItem(item) {
   activeStageItem = item;
+  if (isStagePreviewCollapsed()) toggleStagePreviewCollapse(false);
   if (item.kind && item.kind !== task) {
     setTask(item.kind);
     return;
   }
   renderActiveStage();
   if (!syncGalleryActiveCard()) renderGallery();
+}
+
+const _STAGE_PREVIEW_COLLAPSED_KEY = 'tela.ui.stagePreviewCollapsed';
+const _GALLERY_COLLAPSED_KEY = 'tela.ui.galleryCollapsed';
+
+export function isStagePreviewCollapsed() {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage?.getItem?.(_STAGE_PREVIEW_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function isGalleryCollapsed() {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage?.getItem?.(_GALLERY_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function applyStageGalleryCollapseState() {
+  const stageCol = isStagePreviewCollapsed();
+  const galCol = isGalleryCollapsed();
+  document.getElementById('stagePreviewWrap')?.classList?.toggle('hidden', stageCol);
+  document.getElementById('stageCollapsedBar')?.classList?.toggle('hidden', !stageCol);
+  document.getElementById('galBodyWrap')?.classList?.toggle('hidden', galCol);
+  document.getElementById('galCollapsedBar')?.classList?.toggle('hidden', !galCol);
+  const txtEl = document.getElementById('galCollapseBtnTxt');
+  if (txtEl) {
+    const rawTxt = galCol ? '展开历史' : '收起历史';
+    txtEl.textContent = _sgGetI18n()?.t?.(rawTxt) || rawTxt;
+  }
+  const btnEl = document.getElementById('galCollapseBtn');
+  if (btnEl) btnEl.setAttribute?.('aria-expanded', String(!galCol));
+}
+
+export function toggleStagePreviewCollapse(forceCollapse) {
+  const next = typeof forceCollapse === 'boolean' ? forceCollapse : !isStagePreviewCollapsed();
+  try {
+    localStorage?.setItem?.(_STAGE_PREVIEW_COLLAPSED_KEY, next ? '1' : '0');
+  } catch {}
+  if (next) pauseAllStageVideos();
+  applyStageGalleryCollapseState();
+  return next;
+}
+
+export function toggleGalleryCollapse(forceCollapse) {
+  const next = typeof forceCollapse === 'boolean' ? forceCollapse : !isGalleryCollapsed();
+  try {
+    localStorage?.setItem?.(_GALLERY_COLLAPSED_KEY, next ? '1' : '0');
+  } catch {}
+  applyStageGalleryCollapseState();
+  return next;
 }
 
 const _UP_ALL_VIDS = ['vidUpSideOrig', 'vidUpSideOut', 'vidUpCurtOrig', 'vidUpCurtOut', 'vidUpXrayOrig', 'vidUpXrayOut'];
@@ -1536,6 +1591,7 @@ export async function openOutputFolder() {
 
 registerActions({
   loadGallery, refreshGallerySafe, syncGalleryForCompletedTask, selectGalleryItem, syncGalleryActiveCard,
+  isStagePreviewCollapsed, isGalleryCollapsed, applyStageGalleryCollapseState, toggleStagePreviewCollapse, toggleGalleryCollapse,
   toggleGalleryStarFilter, toggleGalleryStar, toggleStagePromptExpand, copyStagePrompt, renderStageParamsFold, _formatElapsedCompact,
   pauseAllStageVideos, releaseStageVideos, clearActiveStage, renderActiveStage, handoffActiveToUpscale,
   selectGalleryByName, setGalPage, renderGallery, deleteGallery, extractLastFrameToVideo,

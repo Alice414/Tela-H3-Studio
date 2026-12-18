@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
 <link rel="alternate icon" href="/favicon.ico" />
-<title>Tela Studio v0.5.4</title>
+<title>Tela Studio v0.5.5</title>
 <script data-theme-init>
 (() => {
   try {
@@ -15,10 +15,10 @@
   } catch {}
 })();
 </script>
-<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.4" />
-<link rel="stylesheet" href="/static/css/components.css?v=0.5.4" />
-<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.4" />
-<link rel="stylesheet" href="/static/i18n.css?v=0.5.4" />
+<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.5" />
+<link rel="stylesheet" href="/static/css/components.css?v=0.5.5" />
+<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.5" />
+<link rel="stylesheet" href="/static/i18n.css?v=0.5.5" />
 <script data-compat-init>
 (() => {
   if (typeof Object.hasOwn !== 'function') {
@@ -72,7 +72,7 @@
   }
 })();
 </script>
-<script src="/static/i18n.js?v=0.5.4"></script>
+<script src="/static/i18n.js?v=0.5.5"></script>
 </head>
 <body>
 
@@ -80,9 +80,9 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.4</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.5</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
-    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.4" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
+    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.5" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
     <div class="language-switch" role="group" aria-label="Language / 语言" data-i18n-skip>
       <button type="button" data-language="zh-CN" lang="zh-CN" title="简体中文" aria-pressed="true" onclick="I18n.setLanguage('zh-CN')">简体</button>
       <span aria-hidden="true">|</span>
@@ -2674,12 +2674,18 @@
 <!-- ================= SHARED RIGHT STAGE TEMPLATE ================= -->
 <template id="tplStage">
   <div class="stage-card">
+    <div id="stageCollapsedBar" class="stage-collapsed-bar hidden">
+      <button type="button" class="btn btn-sm" onclick="toggleStagePreviewCollapse(false)">展开预览</button>
+      <span class="sub">预览画面已收起（自动记忆，下次启动保持收起）</span>
+    </div>
+    <div id="stagePreviewWrap">
     <!-- STAGE A: SWAP COMPARE -->
     <div id="st-swap">
       <div class="stage-bar" style="margin-bottom:11px;">
-        <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:14.5px;">换人对比舞台</strong>
-          <span class="sub mono" id="stSwapMeta" style="margin-left:8px;"></span>
+          <button type="button" class="btn btn-sm stage-fold-btn" style="padding:2px 8px;" onclick="toggleStagePreviewCollapse(true)" title="收起预览画面（下次启动自动保持收起）">收起预览</button>
+          <span class="sub mono" id="stSwapMeta"></span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
           <div class="seg" style="padding:2px;">
@@ -2767,9 +2773,10 @@
     <!-- STAGE B: VIDEO CINEMA -->
     <div id="st-video" class="hidden">
       <div class="stage-bar" style="margin-bottom:11px;">
-        <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:14.5px;">视频成片舞台</strong>
-          <span class="sub mono" id="stVidMeta" style="margin-left:8px;"></span>
+          <button type="button" class="btn btn-sm stage-fold-btn" style="padding:2px 8px;" onclick="toggleStagePreviewCollapse(true)" title="收起预览画面（下次启动自动保持收起）">收起预览</button>
+          <span class="sub mono" id="stVidMeta"></span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-sm hidden" id="stVidLastFrame" onclick="extractLastFrameToVideo()">尾帧 → 续拍首帧</button>
@@ -2795,9 +2802,10 @@
     <!-- STAGE C: PHOTO LIGHTBOX + CROSS-WORKFLOW HANDOFF -->
     <div id="st-image" class="hidden">
       <div class="stage-bar" style="margin-bottom:11px;">
-        <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:14.5px;">超清摄影灯箱</strong>
-          <span class="sub mono" id="stImgMeta" style="margin-left:8px;"></span>
+          <button type="button" class="btn btn-sm stage-fold-btn" style="padding:2px 8px;" onclick="toggleStagePreviewCollapse(true)" title="收起预览画面（下次启动自动保持收起）">收起预览</button>
+          <span class="sub mono" id="stImgMeta"></span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-sm hidden" id="stImgToSwap" onclick="handoffImage('swap')">→ 送去换人</button>
@@ -2824,9 +2832,10 @@
     <!-- STAGE D: NATIVE UPSCALER OUTPUT -->
     <div id="st-upscale" class="hidden">
       <div class="stage-bar" style="margin-bottom:11px;">
-        <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong style="font-size:14.5px;">原生高清超分舞台</strong>
-          <span class="sub mono" id="stUpMeta" style="margin-left:8px;"></span>
+          <button type="button" class="btn btn-sm stage-fold-btn" style="padding:2px 8px;" onclick="toggleStagePreviewCollapse(true)" title="收起预览画面（下次启动自动保持收起）">收起预览</button>
+          <span class="sub mono" id="stUpMeta"></span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-sm hidden" id="stUpReuse" onclick="reuseActiveStageMeta()">复用参数</button>
@@ -2925,24 +2934,31 @@
         <div id="stParamsBody-upscale"></div>
       </details>
     </div>
+    </div>
 
     <!-- Recent Gallery -->
     <div>
       <div class="lbl" style="margin-bottom:7px;">
-        <span id="galTitle">最近作品（点击回看 / 复用参数）</span>
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+          <span id="galTitle">最近作品（点击回看 / 复用参数）</span>
+          <button type="button" class="btn btn-sm" id="galCollapseBtn" style="padding:2px 8px;" onclick="toggleGalleryCollapse()"><span id="galCollapseBtnTxt">收起历史</span></button>
+        </div>
         <div style="display:flex;gap:5px;align-items:center;">
           <button type="button" class="btn btn-sm gal-filter-btn" id="galStarFilterBtn" style="padding:2px 8px;" onclick="toggleGalleryStarFilter()"><span>仅看收藏</span></button>
           <button type="button" class="btn btn-sm" style="padding:2px 8px;" onclick="openLastTaskLog()">运行日志</button>
           <button type="button" class="btn btn-sm" style="padding:2px 8px;" onclick="openOutputFolder()">打开输出目录</button>
         </div>
       </div>
-      <div class="gal-row" id="galRow">
-        <div class="sub" style="grid-column:1/-1;text-align:center;padding:14px;">暂无历史作品</div>
-      </div>
-      <div id="galPager" class="gal-pager hidden">
-        <button type="button" class="btn btn-sm" id="galPrevBtn" onclick="setGalPage(-1, true)">上一页</button>
-        <span class="gal-pager-info mono" id="galPageInfo">1 / 1</span>
-        <button type="button" class="btn btn-sm" id="galNextBtn" onclick="setGalPage(1, true)">下一页</button>
+      <div id="galCollapsedBar" class="stage-collapsed-bar hidden"><button type="button" class="btn btn-sm" onclick="toggleGalleryCollapse(false)">展开历史</button><span class="sub">最近作品已收起（自动记忆，下次启动保持收起）</span></div>
+      <div id="galBodyWrap">
+        <div class="gal-row" id="galRow">
+          <div class="sub" style="grid-column:1/-1;text-align:center;padding:14px;">暂无历史作品</div>
+        </div>
+        <div id="galPager" class="gal-pager hidden">
+          <button type="button" class="btn btn-sm" id="galPrevBtn" onclick="setGalPage(-1, true)">上一页</button>
+          <span class="gal-pager-info mono" id="galPageInfo">1 / 1</span>
+          <button type="button" class="btn btn-sm" id="galNextBtn" onclick="setGalPage(1, true)">下一页</button>
+        </div>
       </div>
     </div>
   </div>
@@ -3462,14 +3478,14 @@
       <!-- Tab 5: About Tela Studio -->
       <div class="cfg-pane hidden" id="cfgPane-about">
         <div class="official-profile-card">
-          <img src="/static/assets/author_avatar.png?v=0.5.4" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.5" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
           <div class="official-profile-main">
             <div class="official-profile-head">
               <strong class="mono official-author-name" id="aboutAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
               <span class="badge b-blue">原作者 · 永久免费开源</span>
             </div>
             <div class="about-ver-row">
-              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.4 · Best Engine: tela v0.5.24</span>
+              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.5 · Best Engine: tela v0.5.24</span>
               <span class="badge b-green" id="aboutIntegrityBadge">✓ 校验通过</span>
             </div>
             <div class="official-social-links">
@@ -3638,7 +3654,7 @@
           <button type="button" class="btn btn-sm" id="btnCheckUpdate" onclick="checkStudioUpdate(true)">立即检查</button>
         </div>
         <div class="upd-ver-row">
-          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.4</code></span>
+          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.5</code></span>
           <span>最新版本 <code class="mono" id="updLatVer" data-i18n-skip>--</code></span>
           <span class="sub mono" id="updCheckTime"></span>
         </div>
@@ -3962,7 +3978,7 @@
     </div>
     <div class="modal-b" style="gap:12px;">
       <div class="official-profile-card">
-        <img src="/static/assets/author_avatar.png?v=0.5.4" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
+        <img src="/static/assets/author_avatar.png?v=0.5.5" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
         <div class="official-profile-main">
           <div class="official-profile-head">
             <strong class="mono official-author-name" id="officialAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
@@ -4031,7 +4047,7 @@
 
       <div class="alarm-refund-card">
         <div class="alarm-author-row">
-          <img src="/static/assets/author_avatar.png?v=0.5.4" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.5" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
           <div class="alarm-author-meta">
             <div>本软件 Tela Studio 由原作者 <strong class="mono" data-i18n-skip>Shawll (panxxpan)</strong> 永久免费开源发布</div>
             <div class="official-social-links">
@@ -4112,6 +4128,6 @@
   }
 }
 </script>
-<script type="module" src="/static/js/main.js?v=0.5.4"></script>
+<script type="module" src="/static/js/main.js?v=0.5.5"></script>
 </body>
 </html>

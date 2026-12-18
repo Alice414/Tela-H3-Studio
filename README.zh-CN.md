@@ -1,7 +1,7 @@
-# Tela Studio v0.5.4
+# Tela Studio v0.5.5
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)
-[![Release: v0.5.4](https://img.shields.io/badge/Release-v0.5.4-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.5.5](https://img.shields.io/badge/Release-v0.5.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![最佳兼容引擎: tela v0.5.24 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.24%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 [English](./README.md) | **简体中文** | [完整更新日志](./CHANGELOG.zh-CN.md)
@@ -23,7 +23,18 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - 语言切换仅影响界面显示，模型标识、用户提示词、CLI 参数和推理载荷保持完全一致。
 - 了解本地化架构、上游更新后的翻译审计流程及添加新语言的方法，请参阅[本地化文档](./docs/I18N.md)。
 
-## 最新更新（v0.5.4）
+## 最新更新（v0.5.5）
+
+- **Windows 长提示词 / 分镜脚本 `WinError 206` 自动护栏（[Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)，感谢 [@mytoop](https://github.com/mytoop)）**：
+  - 在 Windows 下当提示词或分镜脚本较长、可能导致最终合成 MP4 时触发 FFmpeg 命令行超长报错（`WinError 206`）时，自动将 `--metadata embed` 切换为独立 `.json` 文件（`--metadata sidecar`），并完善中转/临时 sidecar 文件处理与界面提示。
+- **实验性无限画布浅色主题表单与 AI 扩写状态打通（[PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79)、[PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81)，感谢 [@Alice414](https://github.com/Alice414)）**：
+  - 修复主界面浅色主题下无限画布暗色表单控件被覆盖的样式问题，并向 `globalThis.__telaState` 暴露运行时状态以修复无限画布 AI 扩写提示词功能。
+- **舞台预览与最近作品持久化隐私折叠 & 宽幅单行 LoRA 下拉菜单（[Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77)，感谢 [@244972866](https://github.com/244972866)）**：
+  - 新增舞台预览区与最近作品列表的可持久化收起/展开开关（自动记忆并在下次启动时保持收起），并将可搜索 LoRA 下拉菜单升级为宽幅单行展示与视口边界自动贴合定位。
+- **文档文案同步（[Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78)，感谢 [@omnipotence0101](https://github.com/omnipotence0101)）**：
+  - 修正 `README.zh-CN.md` 中旧按钮名称「+ 追加更多 LoRA」为「+ 添加 LoRA」。
+
+### v0.5.4 更新要点
 
 - **全量适配 `sfumato-ai/tela v0.5.23–0.5.24` 引擎（`BEST_TELA_VERSION = "0.5.24"`）**：
   - 新增 Spectral 频谱轨迹缓存（`--spectral off|on|speed`）、LiteCa 步缓存（`--step-cache liteca`）、通过 `tela doctor --json` 动态解锁 Windows 内置 `codec_gazer`、原生 **TaoMate-RefVSR** 2K 潜空间放大（含配套 RefVSR Adapter LoRA 与 1~2 步放大控制）以及可选 NVENC 硬件视频编码（`--video-codec` / `--video-preset`）。
@@ -141,7 +152,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 - **新增 21:9 超宽电影画幅支持（[PR #28](https://github.com/panxxpan/Tela-H3-Studio/pull/28)）**：
   - 全面支持视频生成（0.38–2.0MP）、视频换人与超清生图（4MP/8MP/16MP）的 32 倍数对齐 `21:9` 分辨率阶梯、上传素材比例自动识别（`ratio >= 2.05`）、MCP 工具说明与三语界面选项，感谢 **[@pokedo0](https://github.com/pokedo0)**。
 - **无限叠串多 LoRA 支持（[Issue #23](https://github.com/panxxpan/Tela-H3-Studio/issues/23)）**：
-  - 在专业视频、换人与生图工作台提供「+ 追加更多 LoRA」动态叠加面板（独立模型 + 强度 + `auto`/`branch`/`fold`/`ref` 挂载模式），向后兼容 `lora2` 并提供多加速 LoRA 叠串 L3 防呆提醒。
+  - 在专业视频、换人与生图工作台提供「+ 添加 LoRA」动态叠加面板（独立模型 + 强度 + `auto`/`branch`/`fold`/`ref` 挂载模式），向后兼容 `lora2` 并提供多加速 LoRA 叠串 L3 防呆提醒。
 - **故事板逐镜抽卡、尾帧串联、自动拆镜与无损拼接（[Issue #13](https://github.com/panxxpan/Tela-H3-Studio/issues/13)）**：
   - 支持单镜独立渲染/重抽、一键提取上一镜尾帧接入当前首帧、整条故事板生成后自动拆分为逐镜 `.mp4`（`shots_split_export`），以及通过 `POST /api/storyboard/concat` 一键流拷贝/重编码拼接已出分镜。
 - **调度器预设、`--knots` 曲线、专家模式持久化、配方全保真与子模式引导（[Issue #26](https://github.com/panxxpan/Tela-H3-Studio/issues/26)）**：
@@ -207,7 +218,7 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 
 ## 安装
 
-1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 Windows + Linux 统一发布包 `Tela-H3-Studio-v0.5.4.zip`（或点 Code → Download ZIP）并解压。
+1. 前往 [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) 下载 Windows + Linux 统一发布包 `Tela-H3-Studio-v0.5.5.zip`（或点 Code → Download ZIP）并解压。
 2. 把 `studio/` 文件夹、`run_tela.py`、`启动Tela创作中台.bat` 和 `启动Tela创作中台.sh` 放进 `tela` 解压目录，与 `bin` 同级：
 
    ```text
@@ -252,9 +263,10 @@ Tela Studio 的**新手模式**和**专业模式**均支持简体中文、繁體
 感谢社区伙伴与上游项目对 Tela Studio 的贡献与支持：
 
 - **[@helloHub1212](https://github.com/helloHub1212)** — 贡献 Linux 启动脚本与跨平台运行时适配（`启动Tela创作中台.sh`、`studio/bootstrap.sh`、POSIX 引擎/动态库/弹窗探测），合入 `v0.5.4`（[PR #9](https://github.com/panxxpan/Tela-H3-Studio/pull/9)）。
-- **[@Alice414](https://github.com/Alice414)** — 贡献实验性无限画布（Beta）工作台与媒体导出安全接口，合入 `v0.5.4`（[PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69)）。
+- **[@Alice414](https://github.com/Alice414)** — 贡献实验性无限画布（Beta）工作台与媒体导出安全接口（`v0.5.4` [PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69)），以及浅色主题表单控件与 `globalThis.__telaState` AI 扩写修复（`v0.5.5` [PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79)、[PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81)）。
+- **[@244972866](https://github.com/244972866)** 与 **[@omnipotence0101](https://github.com/omnipotence0101)** — 提出舞台预览与最近作品持久化隐私折叠、宽幅单行 LoRA 下拉菜单建议（[Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77)）及修正中文 README 多 LoRA 按钮文案（[Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78)），合入 `v0.5.5`。
 - **[@pokedo0](https://github.com/pokedo0)** — 贡献主舞台可折叠提示词、双层紧凑参数网格与 `19x19` 圆形 SVG 画廊星标角标（`v0.5.4` [PR #73](https://github.com/panxxpan/Tela-H3-Studio/pull/73)），以及此前 `v0.5.1`、`v0.4.15` 与 `v0.4.11` 的多项改进。
-- **[@Weller2018](https://github.com/Weller2018)**、**[@yangbiaoliu](https://github.com/yangbiaoliu)**、**[@EclosionY](https://github.com/EclosionY)**、**[@kevinegf](https://github.com/kevinegf)**、**[@mytoop](https://github.com/mytoop)** — 反馈并推动落地多参 FL2VA 首尾帧锚点、换人背景参考抗 `<Subject 2>` 隔离、不限制显存预算档位、换人看片写词偶数尺寸与错误日志以及 `-filter_complex_script` 规避 Windows 命令行溢出，合入 `v0.5.4`（[Issues #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66)、[#70](https://github.com/panxxpan/Tela-H3-Studio/issues/70)、[#71](https://github.com/panxxpan/Tela-H3-Studio/issues/71)、[#72](https://github.com/panxxpan/Tela-H3-Studio/issues/72)、[#74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)）。
+- **[@Weller2018](https://github.com/Weller2018)**、**[@yangbiaoliu](https://github.com/yangbiaoliu)**、**[@EclosionY](https://github.com/EclosionY)**、**[@kevinegf](https://github.com/kevinegf)**、**[@mytoop](https://github.com/mytoop)** — 反馈并推动落地多参 FL2VA 首尾帧锚点、换人背景参考抗 `<Subject 2>` 隔离、不限制显存预算档位、换人看片写词偶数尺寸与错误日志，以及 `-filter_complex_script` 规避 Windows 命令行溢出（`v0.5.4` [Issue #74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)）与长提示词自动 `--metadata sidecar` 护栏（`v0.5.5` [Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)）（[Issues #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66)、[#70](https://github.com/panxxpan/Tela-H3-Studio/issues/70)、[#71](https://github.com/panxxpan/Tela-H3-Studio/issues/71)、[#72](https://github.com/panxxpan/Tela-H3-Studio/issues/72)、[#74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)、[#80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)）。
 - **[@fivemz](https://github.com/fivemz)** — 贡献生图全档位 `1MP–16MP` 与原图比例/像素跟随、超分对比与灯箱缩放、台词格式高亮、图生词语言对齐、步数耗时透显及模型管家高亮定位等多项改进，合入 `v0.5.3`（[PR #54](https://github.com/panxxpan/Tela-H3-Studio/pull/54)–[#59](https://github.com/panxxpan/Tela-H3-Studio/pull/59)）。
 - **[@jqiris](https://github.com/jqiris)** — 贡献 `hybrid (fl2va+ref2va)` 混合底座与 `ref2v_turbo_8step/4step` 加速 LoRA 识别修复，合入 `v0.5.3`（[PR #63](https://github.com/panxxpan/Tela-H3-Studio/pull/63) / [Issue #61](https://github.com/panxxpan/Tela-H3-Studio/issues/61)）。
 - **[@kumo-31](https://github.com/kumo-31)** — 反馈内置 Turbo/蒸馏底座无 LoRA 6 步直跑被 L3 拦截问题，推动 `v0.5.3` 放行支持（[Issue #64](https://github.com/panxxpan/Tela-H3-Studio/issues/64)）。

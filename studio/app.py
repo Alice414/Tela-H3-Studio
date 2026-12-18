@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
 
-STUDIO_VERSION = "0.5.4"
+STUDIO_VERSION = "0.5.5"
 RECOMMENDED_TELA_VERSION = "0.5.1"
 BEST_TELA_VERSION = "0.5.24"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")

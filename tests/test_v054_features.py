@@ -146,8 +146,8 @@ def _doc(ver: str = "0.5.24", **overrides) -> dict:
 
 class VersionAndCapabilitiesV054Tests(unittest.TestCase):
     def test_version_constants_and_0523_0524_capabilities_matrix(self):
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.4")
-        self.assertEqual(core_context.STUDIO_VERSION, "0.5.4")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.5")
+        self.assertEqual(core_context.STUDIO_VERSION, "0.5.5")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.24")
         self.assertEqual(core_context.BEST_TELA_VERSION, "0.5.24")
 

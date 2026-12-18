@@ -192,8 +192,11 @@ class VersionCapsAndDoctorV0521Tests(unittest.TestCase):
 
         if studio_app.TELA_EXE.is_file():
             live_ver = studio_app.get_tela_version()
-            self.assertTrue(
-                live_ver.startswith("0.5.21") or live_ver.startswith("0.5.22"),
+            parsed_live = studio_app.parse_semver(live_ver)
+            self.assertIsNotNone(parsed_live, f"Unexpected bin/tela.exe version: {live_ver}")
+            self.assertGreaterEqual(
+                parsed_live,
+                (0, 5, 21),
                 f"Unexpected bin/tela.exe version: {live_ver}",
             )
             live_caps = studio_app.compute_tela_capabilities(live_ver, probe_cli=True)

@@ -221,7 +221,7 @@ function createFrontendEnv() {
 test('Deliverable 1: compat polyfills, 8s boot watchdog & resilient openModal', async () => {
   const html = read('studio/static/index.html');
   const compatIdx = html.indexOf('<script data-compat-init>');
-  const i18nIdx = html.indexOf('<script src="/static/i18n.js?v=0.5.4">');
+  const i18nIdx = html.indexOf('<script src="/static/i18n.js?v=0.5.5">');
   assert.ok(compatIdx > 0 && compatIdx < i18nIdx, 'compat script must load before i18n.js');
 
   const compatCode = html.match(/<script data-compat-init>([\s\S]*?)<\/script>/)[1];
@@ -472,7 +472,7 @@ test('Deliverable 6: swap <Picture 2..7> roles, sceneNote, payload, AI watch/pol
 
 test('v0.5.4 anti-resale notice, non-dismissible integrity alarm, 403 intercept & v0.5.22 controls', async () => {
   const html = read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.5.4</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.5.5</title>'));
   assert.ok(html.includes('id="topOfficialBadge"'));
   assert.ok(html.includes('id="officialNoticeModal"'));
   assert.ok(html.includes('id="integrityAlarmModal"'));
@@ -491,7 +491,7 @@ test('v0.5.4 anti-resale notice, non-dismissible integrity alarm, 403 intercept 
   assert.ok(html.includes('⭐ 点亮 Star'));
   assert.ok(html.includes('✓ 校验通过'));
   assert.ok(html.includes('id="officialAuthorAvatar"'));
-  assert.ok(html.includes('/static/assets/author_avatar.png?v=0.5.4'));
+  assert.ok(html.includes('/static/assets/author_avatar.png?v=0.5.5'));
   assert.ok(html.includes('https://space.bilibili.com/89585027'));
   assert.ok(html.includes('https://xhslink.com/o/1JMscTuyXQg'));
   assert.ok(html.includes('https://github.com/panxxpan/Tela-H3-Studio'));
@@ -995,7 +995,7 @@ test('v0.5.4 UI: PR #73 compact stage params, collapsible prompt, 19x19 star & i
 
   // Populate models with TaoMate-RefVSR and check gating on <0.5.24 vs 0.5.24
   ctx.appStatus = {
-    version: '0.5.4',
+    version: '0.5.5',
     config: { vram_budget_mode: 'unlimited', video_codec: 'h264_nvenc', video_preset: 'p5' },
     env: {
       doctor: {
@@ -1134,8 +1134,8 @@ test('v0.5.4 UI: PR #73 compact stage params, collapsible prompt, 19x19 star & i
   // Use real setTimeout for promise resolution inside openExperimentalCanvas
   ctx.setTimeout = setTimeout;
   await ctx.openExperimentalCanvas();
-  assert.ok(injectedEls.telaCanvasCss?.href?.includes('/static/canvas/tela-canvas.css?v=0.5.4'));
-  assert.ok(injectedEls.telaCanvasJs?.src?.includes('/static/canvas/tela-canvas.js?v=0.5.4'));
+  assert.ok(injectedEls.telaCanvasCss?.href?.includes('/static/canvas/tela-canvas.css?v=0.5.5'));
+  assert.ok(injectedEls.telaCanvasJs?.src?.includes('/static/canvas/tela-canvas.js?v=0.5.5'));
   assert.equal(origGetById('btnOpenCanvas').classList.contains('active'), true);
 
   // Verify tela-canvas.js preserves main .task-tab.active and renders beta banner
@@ -1206,4 +1206,146 @@ test('v0.5.4 UI: PR #73 compact stage params, collapsible prompt, 19x19 star & i
   assert.equal(btnOpenCanvas.classList.contains('active'), false);
   assert.equal(tabSwap.classList.contains('active'), true);
 });
+
+test('v0.5.5 UI: globalThis.__telaState, collapsible stage/gallery persistence, mountStage restore & searchable LoRA right-edge clamp', () => {
+  const html = read('studio/static/index.html');
+  const mainSrc = read('studio/static/js/main.js');
+  assert.ok(mainSrc.includes('globalThis.__telaState = state;'));
+  for (const tok of [
+    'id="stagePreviewWrap"',
+    'id="stageCollapsedBar"',
+    'id="galBodyWrap"',
+    'id="galCollapsedBar"',
+    'id="galCollapseBtn"',
+    'id="galCollapseBtnTxt"',
+    'toggleStagePreviewCollapse',
+    'toggleGalleryCollapse',
+  ]) {
+    assert.ok(html.includes(tok), `missing v0.5.5 collapse markup token: ${tok}`);
+  }
+
+  const env = createFrontendEnv();
+  const { ctx, doc } = env;
+  const lsMap = new Map();
+  ctx.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k),
+  };
+
+  // 1. main.js exposes globalThis.__telaState = state
+  assert.strictEqual(ctx.__telaState, ctx.state);
+
+  // 2. toggleStagePreviewCollapse & toggleGalleryCollapse persist to localStorage and toggle DOM + pause stage videos
+  const stageWrap = doc.getElementById('stagePreviewWrap');
+  const stageBar = doc.getElementById('stageCollapsedBar');
+  const galWrap = doc.getElementById('galBodyWrap');
+  const galBar = doc.getElementById('galCollapsedBar');
+  const galBtn = doc.getElementById('galCollapseBtn');
+  const galBtnTxt = doc.getElementById('galCollapseBtnTxt');
+
+  const vidMain = doc.getElementById('vidMainOut');
+  const vidSwap = doc.getElementById('vidSwapOut');
+  const vidUp = doc.getElementById('vidUpOut');
+  vidMain.paused = false;
+  vidSwap.paused = false;
+  vidUp.paused = false;
+
+  assert.equal(ctx.toggleStagePreviewCollapse(), true);
+  assert.equal(lsMap.get('tela.ui.stagePreviewCollapsed'), '1');
+  assert.equal(stageWrap.classList.contains('hidden'), true);
+  assert.equal(stageBar.classList.contains('hidden'), false);
+  assert.equal(vidMain.paused, true);
+  assert.equal(vidSwap.paused, true);
+  assert.equal(vidUp.paused, true);
+
+  assert.equal(ctx.toggleStagePreviewCollapse(false), false);
+  assert.equal(lsMap.get('tela.ui.stagePreviewCollapsed'), '0');
+  assert.equal(stageWrap.classList.contains('hidden'), false);
+  assert.equal(stageBar.classList.contains('hidden'), true);
+
+  assert.equal(ctx.toggleGalleryCollapse(), true);
+  assert.equal(lsMap.get('tela.ui.galleryCollapsed'), '1');
+  assert.equal(galWrap.classList.contains('hidden'), true);
+  assert.equal(galBar.classList.contains('hidden'), false);
+  assert.equal(galBtnTxt.textContent, '展开历史');
+  assert.equal(galBtn.getAttribute('aria-expanded'), 'false');
+
+  assert.equal(ctx.toggleGalleryCollapse(false), false);
+  assert.equal(lsMap.get('tela.ui.galleryCollapsed'), '0');
+  assert.equal(galWrap.classList.contains('hidden'), false);
+  assert.equal(galBar.classList.contains('hidden'), true);
+  assert.equal(galBtnTxt.textContent, '收起历史');
+  assert.equal(galBtn.getAttribute('aria-expanded'), 'true');
+
+  // 3. mountStage() synchronously restores collapsed state from localStorage
+  ctx.toggleStagePreviewCollapse(true);
+  ctx.toggleGalleryCollapse(true);
+  stageWrap.classList.remove('hidden');
+  stageBar.classList.add('hidden');
+  galWrap.classList.remove('hidden');
+  galBar.classList.add('hidden');
+
+  ctx.mode = 'beginner';
+  ctx.task = 'video';
+  doc.getElementById('tplStage').innerHTML = '<div id="st-swap"></div>';
+  ctx.mountStage();
+  assert.equal(stageWrap.classList.contains('hidden'), true);
+  assert.equal(stageBar.classList.contains('hidden'), false);
+  assert.equal(galWrap.classList.contains('hidden'), true);
+  assert.equal(galBar.classList.contains('hidden'), false);
+  assert.equal(galBtn.getAttribute('aria-expanded'), 'false');
+
+  // 4. selectGalleryItem() auto-expands preview while leaving gallery collapse state intact
+  ctx.selectGalleryItem({ kind: 'video', name: 'clip.mp4', rel: 'clip.mp4', url: '/outputs/videos/clip.mp4' });
+  assert.equal(lsMap.get('tela.ui.stagePreviewCollapsed'), '0');
+  assert.equal(stageWrap.classList.contains('hidden'), false);
+  assert.equal(stageBar.classList.contains('hidden'), true);
+  assert.equal(lsMap.get('tela.ui.galleryCollapsed'), '1');
+  assert.equal(ctx.activeStageItem.name, 'clip.mp4');
+
+  // 5. openMenu() in searchable LoRA selects clamps right-edge overflow with ss-align-right
+  ctx.innerWidth = 1000;
+  const loraHost = doc.createElement('div');
+  const loraSel = doc.createElement('select');
+  loraSel.id = 'pvLoraOverflowTest';
+  ['none', 'long_lora_pack_rank32_v2.safetensors'].forEach((v, idx) => {
+    const opt = doc.createElement('option');
+    opt.value = v;
+    opt.textContent = v;
+    if (idx === 0) opt.selected = true;
+    loraSel.appendChild(opt);
+  });
+  loraHost.appendChild(loraSel);
+  ctx.enhanceSearchSelect(loraSel);
+
+  const ssWrap = loraHost.querySelector('.ss-wrap');
+  const ssBtn = ssWrap.querySelector('.ss-btn');
+  const ssMenu = ssWrap.querySelector('.ss-menu');
+  assert.ok(ssWrap && ssBtn && ssMenu);
+
+  let mockRight = 600;
+  ssMenu.getBoundingClientRect = () => ({ left: 200, right: mockRight, top: 80, bottom: 260 });
+
+  // Fits within viewport -> no ss-align-right
+  ssBtn.dispatchEvent(new ctx.Event('click'));
+  assert.equal(ssWrap.classList.contains('open'), true);
+  assert.equal(ssMenu.classList.contains('ss-align-right'), false);
+
+  // Close, then overflow right edge (995 > 1000 - 12) -> ss-align-right added
+  ssBtn.dispatchEvent(new ctx.Event('click'));
+  assert.equal(ssWrap.classList.contains('open'), false);
+  mockRight = 995;
+  ssBtn.dispatchEvent(new ctx.Event('click'));
+  assert.equal(ssWrap.classList.contains('open'), true);
+  assert.equal(ssMenu.classList.contains('ss-align-right'), true);
+
+  // Close, then fit again -> ss-align-right cleared cleanly
+  ssBtn.dispatchEvent(new ctx.Event('click'));
+  mockRight = 720;
+  ssBtn.dispatchEvent(new ctx.Event('click'));
+  assert.equal(ssWrap.classList.contains('open'), true);
+  assert.equal(ssMenu.classList.contains('ss-align-right'), false);
+});
+
 

@@ -236,10 +236,17 @@ export function enhanceSearchSelect(sel) {
   const openMenu = () => {
     if (sel.disabled) return;
     _ssCloseAll(wrap);
+    menu.classList.remove('ss-align-right');
     wrap.classList.add('open');
     btn.setAttribute('aria-expanded', 'true');
     search.value = '';
     buildList('');
+    if (typeof window !== 'undefined' && typeof menu.getBoundingClientRect === 'function') {
+      const rect = menu.getBoundingClientRect();
+      if (rect && Number(window.innerWidth) > 0 && rect.right > window.innerWidth - 12) {
+        menu.classList.add('ss-align-right');
+      }
+    }
     const focusSearch = () => search.focus();
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusSearch);
     else focusSearch();
@@ -836,6 +843,7 @@ export function mountStage() {
   if (hasStage) {
     ['swap', 'video', 'image', 'upscale'].forEach(k => document.getElementById('st-' + k)?.classList?.toggle('hidden', k !== task));
     invokeAction('releaseStageVideos', task);
+    invokeAction('applyStageGalleryCollapseState');
     invokeAction('renderActiveStage');
     invokeAction('renderGallery');
     return;
@@ -843,6 +851,7 @@ export function mountStage() {
   const tpl = document.getElementById('tplStage');
   if (host && tpl) host.innerHTML = tpl.innerHTML;
   ['swap', 'video', 'image', 'upscale'].forEach(k => document.getElementById('st-' + k)?.classList?.toggle('hidden', k !== task));
+  invokeAction('applyStageGalleryCollapseState');
   invokeAction('renderActiveStage');
   invokeAction('renderGallery');
 }

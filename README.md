@@ -1,7 +1,7 @@
-# Tela Studio v0.5.4
+# Tela Studio v0.5.5
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.5.4](https://img.shields.io/badge/Release-v0.5.4-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Release: v0.5.5](https://img.shields.io/badge/Release-v0.5.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
 [![Engine: tela v0.5.24 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.24%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
@@ -23,7 +23,18 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.5.4
+## What's New in v0.5.5
+
+- **Windows Long-Prompt / Storyboard `WinError 206` Guard ([Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80), thanks [@mytoop](https://github.com/mytoop))**:
+  - Automatically switches `--metadata embed` to `--metadata sidecar` on Windows when long prompts or storyboards would overflow FFmpeg's command-line limit during final MP4 muxing, with clean staged/temp `.json` sidecar handling and clear UI notices.
+- **Experimental Infinite Canvas Light-Theme & AI Prompt Expansion Fixes ([PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79), [PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81), thanks [@Alice414](https://github.com/Alice414))**:
+  - Restored dark canvas form control styling when the main workbench uses Light Theme, and exposed `globalThis.__telaState` so Infinite Canvas AI prompt expansion reads current workspace state reliably.
+- **Persistent Privacy Collapse & Wide Searchable LoRA Dropdowns ([Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77), thanks [@244972866](https://github.com/244972866))**:
+  - Added startup-remembered collapse/expand toggles for Stage Preview and Recent Gallery for privacy across restarts, plus wide single-line searchable LoRA dropdowns with viewport-clamped floating menus.
+- **Documentation Wording Sync ([Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78), thanks [@omnipotence0101](https://github.com/omnipotence0101))**:
+  - Synced the multi-LoRA button label in `README.zh-CN.md` to `「+ 添加 LoRA」`.
+
+### Earlier in v0.5.4
 
 - **`sfumato-ai/tela v0.5.23–0.5.24` Engine Adaptation (`BEST_TELA_VERSION = "0.5.24"`)**:
   - Added **Spectral** trajectory caching (`--spectral off|on|speed`), **LiteCa** step caching (`--step-cache liteca`), dynamic Windows built-in `codec_gazer` unlock via `tela doctor --json`, native **TaoMate-RefVSR** 2K latent upscaling (plus companion RefVSR Adapter LoRA & 1–2 upscale steps), and optional NVENC hardware video encoding (`--video-codec` / `--video-preset`).
@@ -93,7 +104,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Installation
 
-1. Download the single unified Windows + Linux archive `Tela-H3-Studio-v0.5.4.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download the single unified Windows + Linux archive `Tela-H3-Studio-v0.5.5.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, `启动Tela创作中台.bat`, and `启动Tela创作中台.sh` into your extracted `tela` folder alongside `bin`:
 
    ```text
@@ -137,9 +148,10 @@ Generated outputs are saved under `outputs/` alongside `.meta.json` parameter sn
 Thank you to the community members and upstream authors who helped shape Tela Studio:
 
 - **[@helloHub1212](https://github.com/helloHub1212)** — Contributed Linux bootstrap & runtime support (`启动Tela创作中台.sh`, `studio/bootstrap.sh`, POSIX binary/library/dialog discovery) landed in `v0.5.4` ([PR #9](https://github.com/panxxpan/Tela-H3-Studio/pull/9)).
-- **[@Alice414](https://github.com/Alice414)** — Contributed the Experimental Infinite Canvas (Beta) workspace & media export route landed in `v0.5.4` ([PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69)).
+- **[@Alice414](https://github.com/Alice414)** — Contributed the Experimental Infinite Canvas (Beta) workspace & media export route in `v0.5.4` ([PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69)) and light-theme form control & `globalThis.__telaState` AI prompt expansion fixes in `v0.5.5` ([PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79), [PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81)).
+- **[@244972866](https://github.com/244972866)** & **[@omnipotence0101](https://github.com/omnipotence0101)** — Suggested persistent Stage Preview / Recent Gallery privacy collapse + wide single-line LoRA dropdowns ([Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77)) and reported the stale Chinese README multi-LoRA button label ([Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78)) resolved in `v0.5.5`.
 - **[@pokedo0](https://github.com/pokedo0)** — Contributed main stage collapsible prompt, compact 2-tier parameter grid, and `19x19` SVG gallery star badge in `v0.5.4` ([PR #73](https://github.com/panxxpan/Tela-H3-Studio/pull/73)), as well as earlier PRs in `v0.5.1`, `v0.4.15`, and `v0.4.11`.
-- **[@Weller2018](https://github.com/Weller2018)**, **[@yangbiaoliu](https://github.com/yangbiaoliu)**, **[@EclosionY](https://github.com/EclosionY)**, **[@kevinegf](https://github.com/kevinegf)**, and **[@mytoop](https://github.com/mytoop)** — Reported Multi-Ref FL2VA anchors, Swap background `<Subject 2>` isolation, Unlimited VRAM budget tier, Swap watch-prompt FFmpeg scaling/logging, and Win32 Error 206 `-filter_complex_script` fixes resolved in `v0.5.4` ([Issues #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66), [#70](https://github.com/panxxpan/Tela-H3-Studio/issues/70), [#71](https://github.com/panxxpan/Tela-H3-Studio/issues/71), [#72](https://github.com/panxxpan/Tela-H3-Studio/issues/72), [#74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)).
+- **[@Weller2018](https://github.com/Weller2018)**, **[@yangbiaoliu](https://github.com/yangbiaoliu)**, **[@EclosionY](https://github.com/EclosionY)**, **[@kevinegf](https://github.com/kevinegf)**, and **[@mytoop](https://github.com/mytoop)** — Reported Multi-Ref FL2VA anchors, Swap background `<Subject 2>` isolation, Unlimited VRAM budget tier, Swap watch-prompt FFmpeg scaling/logging, and Win32 Error 206 `-filter_complex_script` (`v0.5.4`, [Issue #74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)) + auto `--metadata sidecar` guard (`v0.5.5`, [Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)) ([Issues #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66), [#70](https://github.com/panxxpan/Tela-H3-Studio/issues/70), [#71](https://github.com/panxxpan/Tela-H3-Studio/issues/71), [#72](https://github.com/panxxpan/Tela-H3-Studio/issues/72), [#74](https://github.com/panxxpan/Tela-H3-Studio/issues/74), [#80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)).
 - **[@fivemz](https://github.com/fivemz)** — Contributed `1MP–16MP` & source aspect/pixel follow-reference, upscale comparison & lightbox zoom, dialogue highlighting, image caption language sync, steps/elapsed readout, and Model Manager dependency highlighting landed in `v0.5.3` ([PR #54](https://github.com/panxxpan/Tela-H3-Studio/pull/54)–[#59](https://github.com/panxxpan/Tela-H3-Studio/pull/59)).
 - **[@jqiris](https://github.com/jqiris)** — Contributed `hybrid (fl2va+ref2va)` checkpoint & `ref2v_turbo_8step/4step` accelerator LoRA detection fixes landed in `v0.5.3` ([PR #63](https://github.com/panxxpan/Tela-H3-Studio/pull/63) / [Issue #61](https://github.com/panxxpan/Tela-H3-Studio/issues/61)).
 - **[@kumo-31](https://github.com/kumo-31)** — Reported built-in Turbo/distilled checkpoints being blocked by L3 at 6 steps without external LoRAs, resolved in `v0.5.3` ([Issue #64](https://github.com/panxxpan/Tela-H3-Studio/issues/64)).

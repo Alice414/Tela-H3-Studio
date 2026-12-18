@@ -575,7 +575,10 @@ html[data-theme="dark"] .refine-hint-box { background: rgba(59, 130, 246, 0.12);
 .ss-menu {
   position: absolute;
   left: 0;
-  right: 0;
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
   top: calc(100% + 4px);
   z-index: 80;
   display: none;
@@ -585,6 +588,7 @@ html[data-theme="dark"] .refine-hint-box { background: rgba(59, 130, 246, 0.12);
   border-radius: 10px;
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
 }
+.ss-menu.ss-align-right { left: auto; right: 0; }
 .ss-wrap.open .ss-menu { display: block; }
 .ss-search {
   width: 100%;
@@ -596,11 +600,12 @@ html[data-theme="dark"] .refine-hint-box { background: rgba(59, 130, 246, 0.12);
   background: var(--soft);
   color: var(--ink);
 }
-.ss-list { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.ss-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .ss-grp { padding: 5px 8px 2px; font-size: 11px; font-weight: 700; color: var(--ink-3); user-select: none; }
 .ss-opt {
+  display: block;
   width: 100%;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -608,11 +613,11 @@ html[data-theme="dark"] .refine-hint-box { background: rgba(59, 130, 246, 0.12);
   font-size: 12.5px;
   text-align: left;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.45;
+  word-break: normal;
 }
 .ss-opt:hover:not(:disabled),
 .ss-opt.kb { background: var(--soft); }
@@ -874,3 +879,19 @@ html[data-theme="dark"] .dep-chip.miss { color: #FCD34D; }
   color: var(--blue); text-decoration: underline; cursor: pointer;
 }
 html[data-theme="dark"] .dep-link { color: #60A5FA; }
+
+/* Collapsible Stage Preview & Recent Gallery Bar */
+.stage-collapsed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px dashed var(--line);
+  margin-bottom: 10px;
+}
+#galCollapsedBar.stage-collapsed-bar { margin-bottom: 0; }
+html[data-theme="dark"] .stage-collapsed-bar { background: #0E1522; border-color: #2B3B54; }

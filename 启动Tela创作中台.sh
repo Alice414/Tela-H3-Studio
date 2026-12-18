@@ -9,5 +9,5 @@ if [[ -f "$ROOT_DIR/studio/bootstrap.sh" ]]; then
   exec bash "$ROOT_DIR/studio/bootstrap.sh" "$@"
 fi
 
-echo "[Tela Studio v0.5.4] Missing studio/bootstrap.sh" >&2
+echo "[Tela Studio v0.5.5] Missing studio/bootstrap.sh" >&2
 exit 1

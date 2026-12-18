@@ -6,6 +6,26 @@
 
 ---
 
+## v0.5.5（2026-12-18）
+
+### Windows 长提示词 `WinError 206` 自动护栏与 Sidecar 处理
+- **自动切换 `--metadata sidecar`（[Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)，感谢 [@mytoop](https://github.com/mytoop)）**：
+  - 在 Windows 下当提示词或分镜脚本较长、可能导致最终合成 MP4 时触发 FFmpeg 命令行超长报错（`WinError 206`）时，自动将 `--metadata embed` 切换为独立 `.json` 文件（`--metadata sidecar`），并完善中转/临时 sidecar 文件清理与多语言提示。
+
+### 实验性无限画布修复
+- **浅色主题暗色表单与 AI 扩写状态暴露（[PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79)、[PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81)，感谢 [@Alice414](https://github.com/Alice414)）**：
+  - 修复主工作台开启浅色主题时覆盖无限画布暗色表单控件样式的问题。
+  - 暴露 `globalThis.__telaState` 运行时状态，修复无限画布 AI 扩写提示词读取状态异常。
+
+### 舞台隐私折叠、宽幅 LoRA 下拉与文档同步
+- **持久化收起状态与视口贴合宽幅单行 LoRA 下拉（[Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77)，感谢 [@244972866](https://github.com/244972866)）**：
+  - 为舞台预览区与最近作品画廊新增持久化收起/展开开关（自动记忆并在下次启动时保持收起）。
+  - 将可搜索 LoRA 下拉菜单升级为宽幅单行展示，并为浮层菜单增加视口边界自动贴合定位。
+- **README 按钮文案同步（[Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78)，感谢 [@omnipotence0101](https://github.com/omnipotence0101)）**：
+  - 将 `README.zh-CN.md` 中过时的 `「+ 追加更多 LoRA」` 修正为 `「+ 添加 LoRA」`。
+
+---
+
 ## v0.5.4（2026-12-18）
 
 ### 全量适配 `sfumato-ai/tela v0.5.23–0.5.24` 引擎（`BEST_TELA_VERSION = "0.5.24"`）

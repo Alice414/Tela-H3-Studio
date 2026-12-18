@@ -48,7 +48,7 @@ class LinuxLauncherAndIntegrityTests(unittest.TestCase):
 
         boot_txt = sh_boot.read_text(encoding="utf-8")
         self.assertTrue(boot_txt.startswith("#!/usr/bin/env bash"))
-        self.assertIn("v0.5.4", boot_txt)
+        self.assertIn("v0.5.5", boot_txt)
         self.assertIn("python3.13", boot_txt)
         self.assertIn("PIL", boot_txt)
         for cand in ("tela-linux-x86_64-cu134", "tela-linux-x86_64-cu128", "tela-linux-x86_64", "tela"):
@@ -68,11 +68,11 @@ class LinuxLauncherAndIntegrityTests(unittest.TestCase):
 
         # Platform release zip selection & dynamic bin label
         assets = [
-            {"name": "Tela-H3-Studio-v0.5.4.zip", "browser_download_url": "https://example.com/win.zip"},
-            {"name": "Tela-H3-Studio-v0.5.4-linux.zip", "browser_download_url": "https://example.com/linux.zip"},
+            {"name": "Tela-H3-Studio-v0.5.5.zip", "browser_download_url": "https://example.com/win.zip"},
+            {"name": "Tela-H3-Studio-v0.5.5-linux.zip", "browser_download_url": "https://example.com/linux.zip"},
         ]
-        self.assertEqual(updater._pick_platform_release_zip(assets, os_name="nt")["name"], "Tela-H3-Studio-v0.5.4.zip")
-        self.assertEqual(updater._pick_platform_release_zip(assets, os_name="posix")["name"], "Tela-H3-Studio-v0.5.4-linux.zip")
+        self.assertEqual(updater._pick_platform_release_zip(assets, os_name="nt")["name"], "Tela-H3-Studio-v0.5.5.zip")
+        self.assertEqual(updater._pick_platform_release_zip(assets, os_name="posix")["name"], "Tela-H3-Studio-v0.5.5-linux.zip")
 
         compat_posix = updater.evaluate_tela_compatibility(
             "",
@@ -93,12 +93,12 @@ class LinuxLauncherAndIntegrityTests(unittest.TestCase):
                 fp = fake_root / rel
                 fp.parent.mkdir(parents=True, exist_ok=True)
                 if rel == "studio/app.py":
-                    fp.write_bytes(b'STUDIO_VERSION = "0.5.4"\nRECOMMENDED_TELA_VERSION = "0.5.1"\nBEST_TELA_VERSION = "0.5.24"\n')
+                    fp.write_bytes(b'STUDIO_VERSION = "0.5.5"\nRECOMMENDED_TELA_VERSION = "0.5.1"\nBEST_TELA_VERSION = "0.5.24"\n')
                 elif rel.endswith(".sh"):
                     fp.write_bytes(b"#!/usr/bin/env bash\necho ok\n")
                 else:
                     fp.write_bytes(b"DATA")
-            out_zip = Path(td) / "Tela-H3-Studio-v0.5.4.zip"
+            out_zip = Path(td) / "Tela-H3-Studio-v0.5.5.zip"
             with patch.object(integrity_guard, "verify_studio_integrity", return_value={"ok": True, "stage": "local"}):
                 build_release.build_zip(fake_root, out_zip)
 

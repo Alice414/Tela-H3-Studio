@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import json
 import math
+import os
 from pathlib import Path
 import re
 from typing import Any
@@ -2398,6 +2400,19 @@ def _is_resolved_ckpt_unpruned(
     return False
 
 
+WIN_FFMPEG_EMBED_SAFE_CHARS = 8000
+
+
+def _estimate_windows_ffmpeg_metadata_chars(req: Any) -> int:
+    """Conservatively estimates Windows CreateProcess length for ffmpeg `-metadata comment=...`."""
+    prompt = str(getattr(req, "prompt", "") or "")
+    prompt_neg = str(getattr(req, "prompt_neg", "") or "")
+    shots_raw = getattr(req, "shots", None)
+    shots_blob = json.dumps(shots_raw, ensure_ascii=False) if isinstance(shots_raw, list) and shots_raw else ""
+    raw_json = json.dumps({"prompt": prompt, "prompt_neg": prompt_neg, "shots": shots_blob}, ensure_ascii=False)
+    return len(raw_json) + raw_json.count('"') * 2 + raw_json.count("\\") * 2 + 2500
+
+
 def _build_v0521_inference_flags(
     req: Any,
     *,
@@ -2408,6 +2423,8 @@ def _build_v0521_inference_flags(
     eff_cfg: float,
     use_window: bool = False,
     controlnet_active: bool = False,
+    task_kind: str = "video",
+    is_windows: bool | None = None,
 ) -> tuple[list[str], dict[str, str]]:
     """Builds `--guidance`, `--slg`, `--refiner-residency`, and `--metadata` flags + L1/L2/L3 guards."""
     flags: list[str] = []
@@ -2516,6 +2533,7 @@ def _build_v0521_inference_flags(
 
     meta_mode = (getattr(req, "metadata_mode", "embed") or "embed").strip().lower()
     eff_metadata = "embed"
+    win_host = (app_attr("os", os).name == "nt") if is_windows is None else bool(is_windows)
     if meta_mode in ("sidecar", "none"):
         if tela_caps.get("metadata", False):
             flags += ["--metadata", meta_mode]
@@ -2531,6 +2549,23 @@ def _build_v0521_inference_flags(
                 fix_label="切回默认内嵌",
                 fix_patch={"metadata_mode": "embed"},
             )
+    elif (
+        meta_mode == "embed"
+        and win_host
+        and task_kind in ("video", "swap")
+        and bool(tela_caps.get("metadata", False))
+        and _estimate_windows_ffmpeg_metadata_chars(req) >= WIN_FFMPEG_EMBED_SAFE_CHARS
+    ):
+        flags += ["--metadata", "sidecar"]
+        eff_metadata = "sidecar"
+        _add_conflict(
+            conflicts,
+            cid="win_ffmpeg_metadata_auto_sidecar",
+            layer="L2",
+            severity="info",
+            hard=False,
+            message="提示词或分镜脚本较长，Windows 下已自动将元数据切换为独立 .json 文件 (--metadata sidecar)，防止最终合成 MP4 时触发 FFmpeg 命令行超长报错 (WinError 206)。",
+        )
 
     return flags, {
         "guidance": raw_guidance if guidance_active else "",
@@ -2670,6 +2705,7 @@ def _validate_and_resolve_spectral(
 
 __all__ = [
     "GUIDE_MP_CARTOON",
+    "WIN_FFMPEG_EMBED_SAFE_CHARS",
     "_TEXT_QUANT_COMPAT_PRECISIONS",
     "_auto_split_latent_steps",
     "_build_controlnet_cli_args",
@@ -2679,6 +2715,7 @@ __all__ = [
     "_build_upscaler_cli_spec",
     "_build_v0521_inference_flags",
     "_compute_pipeline_stage_sizes",
+    "_estimate_windows_ffmpeg_metadata_chars",
     "_format_lora_spec",
     "_has_audio_slice_suffix",
     "_infer_default_total_steps",

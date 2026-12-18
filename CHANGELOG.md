@@ -6,6 +6,26 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.5 (2026-12-18)
+
+### Windows Long-Prompt `WinError 206` Guard & Sidecar Handling
+- **Automatic `--metadata sidecar` Switch ([Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80), thanks [@mytoop](https://github.com/mytoop))**:
+  - Automatically switches `--metadata embed` to standalone `.json` (`--metadata sidecar`) on Windows when long prompts or storyboard scripts risk overflowing FFmpeg's command-line limit (`WinError 206`) during final MP4 muxing, with clean staged/temp `.json` sidecar handling and localized preflight notice.
+
+### Experimental Infinite Canvas Fixes
+- **Light-Theme Dark Controls & AI Prompt Expansion State ([PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79), [PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81), thanks [@Alice414](https://github.com/Alice414))**:
+  - Fixed Infinite Canvas dark form control colors being overridden when the main workbench uses Light Theme.
+  - Exposed `globalThis.__telaState` so Infinite Canvas AI prompt expansion reads active workspace state reliably.
+
+### Stage Privacy Collapse, Searchable LoRA Dropdowns & Doc Sync
+- **Persistent Collapse & Viewport-Clamped Wide LoRA Dropdowns ([Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77), thanks [@244972866](https://github.com/244972866))**:
+  - Added persistent collapse/expand toggles for Stage Preview and Recent Gallery (remembered across launches for privacy).
+  - Upgraded searchable LoRA dropdowns to wide single-line layout with viewport-clamped floating menu positioning.
+- **README Button Label Sync ([Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78), thanks [@omnipotence0101](https://github.com/omnipotence0101))**:
+  - Fixed stale multi-LoRA button wording in `README.zh-CN.md` (`「+ 追加更多 LoRA」` -> `「+ 添加 LoRA」`).
+
+---
+
 ## v0.5.4 (2026-12-18)
 
 ### Full `sfumato-ai/tela v0.5.23–0.5.24` Engine Adaptation (`BEST_TELA_VERSION = "0.5.24"`)

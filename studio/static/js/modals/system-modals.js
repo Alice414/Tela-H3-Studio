@@ -1015,7 +1015,7 @@ export function fillSettingsModal() {
   if (mirrorEl) mirrorEl.value = c.update_mirror || '';
   const aboutVerEl = document.getElementById('aboutVerLine');
   if (aboutVerEl) {
-    const stVer = store.appStatus?.version || '0.5.4';
+    const stVer = store.appStatus?.version || '0.5.5';
     const bestTela = store.appStatus?.update?.tela_compat?.best_version || store.updateInfo?.tela_compat?.best_version || '0.5.24';
     aboutVerEl.textContent = `Tela Studio v${stVer} · Best Engine: tela v${bestTela}`;
   }
@@ -1244,7 +1244,7 @@ export function syncUpdateMetaFromStatus() {
     store.updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || store.appStatus.version || '0.5.4',
+      current_version: u.current_version || store.appStatus.version || '0.5.5',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -1296,7 +1296,7 @@ export function openUpdateModal() { openModal('updateModal'); }
 export function renderUpdateModal() {
   const info = store.updateInfo || {};
   const localMeta = store.appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.5.4';
+  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.5.5';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
@@ -1546,7 +1546,7 @@ export async function openExperimentalCanvas() {
       const link = document.createElement('link');
       link.id = 'telaCanvasCss';
       link.rel = 'stylesheet';
-      link.href = '/static/canvas/tela-canvas.css?v=0.5.4';
+      link.href = '/static/canvas/tela-canvas.css?v=0.5.5';
       (document.head || document.documentElement || document.body)?.appendChild?.(link);
     }
     if (typeof globalThis.openTelaCanvas !== 'function') {
@@ -1557,7 +1557,7 @@ export async function openExperimentalCanvas() {
           if (!script) {
             script = document.createElement('script');
             script.id = 'telaCanvasJs';
-            script.src = '/static/canvas/tela-canvas.js?v=0.5.4';
+            script.src = '/static/canvas/tela-canvas.js?v=0.5.5';
             script.async = true;
           }
           const cleanup = () => {

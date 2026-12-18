@@ -363,7 +363,7 @@ class V0411FeatureTests(unittest.TestCase):
 
     def test_v0411_version_sync_and_license(self):
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.4")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.5")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.24")
         lic = root / "LICENSE"
         self.assertTrue(lic.is_file())

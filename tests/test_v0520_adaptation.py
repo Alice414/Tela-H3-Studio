@@ -314,7 +314,7 @@ class ModelRegistryV0520Tests(unittest.TestCase):
 
 class CapabilitiesTuringAndDoctorV0520Tests(unittest.TestCase):
     def test_capabilities_version_matrix_and_turing_support(self):
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.4")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.5")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.24")
 
         caps_19 = studio_app.compute_tela_capabilities("0.5.19", probe_cli=False)

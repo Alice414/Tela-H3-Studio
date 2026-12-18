@@ -564,14 +564,14 @@ class AntiRepetitionAndReleaseV041Tests(unittest.TestCase):
         self.assertIn("多出窗口将复用原提示词", joined)
 
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.4")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.5")
         self.assertEqual(studio_app.RECOMMENDED_TELA_VERSION, "0.5.1")
         self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.24")
         bat_txt = (root / "启动Tela创作中台.bat").read_text(encoding="utf-8")
-        self.assertIn("Tela Studio v0.5.4", bat_txt)
+        self.assertIn("Tela Studio v0.5.5", bat_txt)
         for loc in ("en.json", "zh-CN.json", "zh-TW.json"):
             data = json.loads((root / "studio/static/locales" / loc).read_text(encoding="utf-8"))
-            self.assertIn("v0.5.4", data["bootstrap.title"], loc)
+            self.assertIn("v0.5.5", data["bootstrap.title"], loc)
 
     def test_storyboard_shots_first_last_frame_refmod_and_ref_mutex(self):
         norm, errs = studio_app._normalize_shots_payload([

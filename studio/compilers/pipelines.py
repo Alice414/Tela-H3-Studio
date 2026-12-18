@@ -1818,6 +1818,7 @@ def compile_video_plan(
         eff_cfg=eff_cfg,
         use_window=use_window,
         controlnet_active=bool(cn_spec),
+        task_kind="video",
     )
     cmd += v0521_flags_vid
     spectral_flags_vid, eff_spectral_vid = app_attr("_validate_and_resolve_spectral", _validate_and_resolve_spectral)(
@@ -2753,6 +2754,7 @@ def compile_swap_plan(
         eff_cfg=eff_cfg,
         use_window=use_window,
         controlnet_active=bool(cn_spec_sw),
+        task_kind="swap",
     )
     cmd += v0521_flags_sw
     spectral_flags_sw, eff_spectral_sw = app_attr("_validate_and_resolve_spectral", _validate_and_resolve_spectral)(
@@ -3193,6 +3195,7 @@ def compile_image_plan(
         eff_cfg=float(req.cfg or 1.0),
         use_window=False,
         controlnet_active=False,
+        task_kind="image",
     )
     eff_img_sampler = _resolve_effective_sampler(req.sampler, final_lora, "", final_ckpt, bool(valid_knots))
     spectral_flags_img, eff_spectral_img = app_attr("_validate_and_resolve_spectral", _validate_and_resolve_spectral)(
