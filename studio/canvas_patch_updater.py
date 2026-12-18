@@ -34,10 +34,21 @@ PATCH_REPO_BRANCH = "main"
 PATCH_MANIFEST_PATH = "patch-manifest.json"
 PATCH_ASSET_DIR = "patches"
 
-MANIFEST_URLS: tuple[str, ...] = (
+# 镜像配置文件（位于补丁白名单前缀内，可随画布补丁下发）。
+# 后端优先读取该文件中的清单源与资产模板；文件缺失或损坏时回退到下方内置默认。
+MIRROR_CONFIG_REL = "studio/static/canvas/patch-mirrors.json"
+
+_DEFAULT_MANIFEST_URLS: tuple[str, ...] = (
     f"https://raw.githubusercontent.com/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}/{PATCH_REPO_BRANCH}/{PATCH_MANIFEST_PATH}",
     f"https://cdn.jsdelivr.net/gh/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}@{PATCH_REPO_BRANCH}/{PATCH_MANIFEST_PATH}",
     f"https://cdn.statically.io/gh/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}/{PATCH_REPO_BRANCH}/{PATCH_MANIFEST_PATH}",
+)
+
+# 占位符：{owner} {repo} {branch} {asset_dir} {file} {rel}
+_DEFAULT_ASSET_TEMPLATES: tuple[str, ...] = (
+    "https://cdn.jsdelivr.net/gh/{owner}/{repo}@{branch}/{asset_dir}/{file}",
+    "https://cdn.statically.io/gh/{owner}/{repo}/{branch}/{asset_dir}/{file}",
+    "https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{asset_dir}/{file}",
 )
 
 ALLOWED_PREFIXES: tuple[str, ...] = ("studio/static/canvas/",)
@@ -223,9 +234,37 @@ def get_status() -> dict[str, Any]:
         return {**_state, "asset_stamp": get_canvas_asset_stamp()}
 
 
+_mirror_config_cache: dict[str, Any] | None = None
+_mirror_config_loaded = False
+
+
+def _load_mirror_config() -> dict[str, Any] | None:
+    global _mirror_config_cache, _mirror_config_loaded
+    if _mirror_config_loaded:
+        return _mirror_config_cache
+    _mirror_config_loaded = True
+    _mirror_config_cache = None
+    cfg_path = Path(ROOT_DIR).resolve() / MIRROR_CONFIG_REL
+    try:
+        if cfg_path.is_file():
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                _mirror_config_cache = data
+    except Exception:
+        _mirror_config_cache = None
+    return _mirror_config_cache
+
+
+def _manifest_urls() -> list[str]:
+    cfg = _load_mirror_config()
+    if cfg and isinstance(cfg.get("manifest_urls"), list) and cfg["manifest_urls"]:
+        return [str(u).strip() for u in cfg["manifest_urls"] if str(u).strip()]
+    return list(_DEFAULT_MANIFEST_URLS)
+
+
 def _fetch_manifest() -> dict[str, Any]:
     last_error: Exception | None = None
-    for url in MANIFEST_URLS:
+    for url in _manifest_urls():
         try:
             resp = requests.get(
                 url,
@@ -279,12 +318,28 @@ def _validate_download_url(url: str) -> str:
 
 
 def _asset_url_candidates(version: str, fallback_url: str) -> list[str]:
-    rel = f"{PATCH_ASSET_DIR}/canvas-patch-v{version}.zip"
-    candidates = [
-        f"https://cdn.jsdelivr.net/gh/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}@{PATCH_REPO_BRANCH}/{rel}",
-        f"https://cdn.statically.io/gh/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}/{PATCH_REPO_BRANCH}/{rel}",
-        f"https://raw.githubusercontent.com/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}/{PATCH_REPO_BRANCH}/{rel}",
-    ]
+    file_name = f"canvas-patch-v{version}.zip"
+    rel = f"{PATCH_ASSET_DIR}/{file_name}"
+    cfg = _load_mirror_config()
+    templates = _DEFAULT_ASSET_TEMPLATES
+    if cfg and isinstance(cfg.get("asset_templates"), list) and cfg["asset_templates"]:
+        templates = tuple(str(t).strip() for t in cfg["asset_templates"] if str(t).strip())
+
+    candidates: list[str] = []
+    for tpl in templates:
+        try:
+            candidates.append(
+                tpl.format(
+                    owner=PATCH_REPO_OWNER,
+                    repo=PATCH_REPO_NAME,
+                    branch=PATCH_REPO_BRANCH,
+                    asset_dir=PATCH_ASSET_DIR,
+                    file=file_name,
+                    rel=rel,
+                )
+            )
+        except Exception:
+            continue
     fallback = (fallback_url or "").strip()
     if fallback and fallback not in candidates:
         candidates.append(fallback)

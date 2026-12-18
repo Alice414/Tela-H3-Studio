@@ -1,0 +1,13 @@
+{
+  "_comment": "Tela 无限画布补丁镜像配置。修改本文件即可调整清单与补丁包的备用源，无需改动后端程序；模板占位符：{owner} {repo} {branch} {asset_dir} {file} {rel}。仅允许使用后端白名单内的 HTTPS 域名。",
+  "manifest_urls": [
+    "https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json",
+    "https://cdn.jsdelivr.net/gh/Alice414/tela-infinite-canvas@main/patch-manifest.json",
+    "https://cdn.statically.io/gh/Alice414/tela-infinite-canvas/main/patch-manifest.json"
+  ],
+  "asset_templates": [
+    "https://cdn.jsdelivr.net/gh/{owner}/{repo}@{branch}/{asset_dir}/{file}",
+    "https://cdn.statically.io/gh/{owner}/{repo}/{branch}/{asset_dir}/{file}",
+    "https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{asset_dir}/{file}"
+  ]
+}
