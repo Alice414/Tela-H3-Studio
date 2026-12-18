@@ -3617,6 +3617,7 @@
       <div class="tc-topbar">
         <div class="tc-logo"><span class="tc-mark">∞</span><span>Tela 无限画布</span></div>
         <span class="tc-beta-banner" title="实验性测试功能">实验性测试功能 (Beta) · 数据仅存本地，生产任务请以主工作台为准</span>
+        <span class="tc-credit" title="版权署名">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</span>
         <input id="tcProject" class="tc-project" value="未命名画布" />
         <div class="tc-top-actions">
           <button class="tc-btn" id="tcFit">适应画布</button>
@@ -3682,6 +3683,7 @@
         <button type="button" class="tc-btn" id="tcClearSelection">取消选择</button>
       </div>
       <div class="tc-hint">双击空白添加节点 · Ctrl+左键框选/点选，框选后可创建分组 · Alt+拖动节点复制 · 拖动右侧圆点连线 · 滚轮缩放 · 空白拖动平移 · Delete 删除</div>
+      <div class="tc-watermark">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</div>
       <div class="tc-menu" id="tcMenu">
         <div class="tc-menu-title">添加节点</div>
         ${Object.keys(TYPE_META).map(k => `<button class="tc-menu-item" data-menu-add="${k}"><span class="ic">${TYPE_META[k].icon}</span>${TYPE_META[k].label}</button>`).join('')}
