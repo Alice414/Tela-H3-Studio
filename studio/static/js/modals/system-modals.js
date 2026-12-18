@@ -808,7 +808,7 @@ export async function runLocalQuantize() {
 export const quantizeLocalModel = runLocalQuantize;
 
 export function selectVramBudgetMode(m) {
-  store.cfgVramBudgetMode = ['low', 'recommended', 'high', 'custom'].includes(m) ? m : 'recommended';
+  store.cfgVramBudgetMode = ['low', 'recommended', 'high', 'custom', 'unlimited'].includes(m) ? m : 'recommended';
   document.querySelectorAll('#cfgVramTierGrid .vtcard').forEach(b => {
     b.classList.toggle('active', b.dataset.mode === store.cfgVramBudgetMode);
   });
@@ -914,6 +914,19 @@ export function refreshSettingsGpuAndVram(opts = {}) {
     }
     if (pmEl.selectedOptions?.[0]?.disabled) pmEl.value = 'auto';
   }
+  const vcEl = document.getElementById('cfgVideoCodec');
+  if (vcEl && vcEl.options) {
+    for (const opt of vcEl.options) {
+      if (opt.value === 'auto' || opt.value === 'h264_nvenc') {
+        opt.disabled = !!(doc.tela_exists && caps.video_codec_nvenc === false);
+      } else {
+        opt.disabled = false;
+      }
+    }
+    const vcSelDisabled = vcEl.selectedOptions?.[0]?.disabled
+      || [...(vcEl.options || [])].find(o => o.value === vcEl.value)?.disabled;
+    if (vcSelDisabled) vcEl.value = 'libx264';
+  }
 }
 
 export function switchSettingsTab(tab) {
@@ -941,6 +954,8 @@ export function captureSettingsSnapshot() {
     text_quant: String(g('cfgTextQuant')?.value || 'auto'),
     preview_mode: String(g('cfgPreviewMode')?.value || 'auto'),
     gpu_limit: String(g('cfgGpuLimit')?.value || '0'),
+    video_codec: String(g('cfgVideoCodec')?.value || 'libx264'),
+    video_preset: String(g('cfgVideoPreset')?.value || ''),
     llm_base: String(g('cfgLlmBase')?.value || '').trim(),
     llm_key: String(g('cfgLlmKey')?.value || '').trim(),
     llm_model: String(g('cfgLlmModel')?.value || '').trim(),
@@ -964,6 +979,10 @@ export function fillSettingsModal() {
   if (pmEl) pmEl.value = c.preview_mode || 'auto';
   const glEl = document.getElementById('cfgGpuLimit');
   if (glEl) glEl.value = String(c.gpu_limit || 0);
+  const vcEl = document.getElementById('cfgVideoCodec');
+  if (vcEl) vcEl.value = c.video_codec || 'libx264';
+  const vpEl = document.getElementById('cfgVideoPreset');
+  if (vpEl) vpEl.value = c.video_preset || '';
   const cfEl = document.getElementById('cfgComfyFallback');
   if (cfEl) cfEl.checked = c.comfyui_fallback !== false;
   syncModelDownloadSourceSelects(c.model_download_source || 'auto');
@@ -996,8 +1015,8 @@ export function fillSettingsModal() {
   if (mirrorEl) mirrorEl.value = c.update_mirror || '';
   const aboutVerEl = document.getElementById('aboutVerLine');
   if (aboutVerEl) {
-    const stVer = store.appStatus?.version || '0.5.3';
-    const bestTela = store.appStatus?.update?.tela_compat?.best_version || store.updateInfo?.tela_compat?.best_version || '0.5.22';
+    const stVer = store.appStatus?.version || '0.5.4';
+    const bestTela = store.appStatus?.update?.tela_compat?.best_version || store.updateInfo?.tela_compat?.best_version || '0.5.24';
     aboutVerEl.textContent = `Tela Studio v${stVer} · Best Engine: tela v${bestTela}`;
   }
   globalThis.syncOfficialAndIntegrityUi?.(store.appStatus);
@@ -1189,6 +1208,8 @@ export async function saveSettings(opts = {}) {
       text_quant: document.getElementById('cfgTextQuant')?.value || 'auto',
       preview_mode: document.getElementById('cfgPreviewMode')?.value || 'auto',
       gpu_limit: Number(document.getElementById('cfgGpuLimit')?.value || 0),
+      video_codec: document.getElementById('cfgVideoCodec')?.value || 'libx264',
+      video_preset: document.getElementById('cfgVideoPreset')?.value ?? '',
       comfyui_fallback: document.getElementById('cfgComfyFallback')?.checked !== false,
       llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
       llm_api_key: keyVal || null,
@@ -1223,7 +1244,7 @@ export function syncUpdateMetaFromStatus() {
     store.updateInfo = {
       ok: null,
       status: 'idle',
-      current_version: u.current_version || store.appStatus.version || '0.5.3',
+      current_version: u.current_version || store.appStatus.version || '0.5.4',
       latest_version: '',
       update_available: false,
       git_managed: !!u.git_managed,
@@ -1275,7 +1296,7 @@ export function openUpdateModal() { openModal('updateModal'); }
 export function renderUpdateModal() {
   const info = store.updateInfo || {};
   const localMeta = store.appStatus?.update || {};
-  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.5.3';
+  const curVer = info.current_version || localMeta.current_version || store.appStatus?.version || '0.5.4';
   const latVer = info.latest_version || '';
   const avail = !!info.update_available;
   const skipped = !!info.skipped;
@@ -1352,7 +1373,7 @@ export function renderUpdateModal() {
   telaBadge.className = 'badge ' + m.bcls;
   telaBadge.textContent = m.lbl;
   document.getElementById('updTelaLocal').textContent = tc.tela_exists ? (tc.local_version ? 'v' + tc.local_version : '未知') : '未安装';
-  document.getElementById('updTelaBest').textContent = 'v' + (tc.best_version || '0.5.22');
+  document.getElementById('updTelaBest').textContent = 'v' + (tc.best_version || '0.5.24');
   document.getElementById('updTelaMin').textContent = 'v' + (tc.min_version || '0.5.1');
   document.getElementById('updTelaSummary').textContent = tc.summary || '正在核对本机 Tela 引擎版本...';
   const tLink = document.getElementById('updTelaLink');
@@ -1517,6 +1538,65 @@ export async function triggerUpdateRestart(prepResult = null) {
 
 export const restartForStudioUpdate = triggerUpdateRestart;
 
+let _expCanvasLoadPromise = null;
+
+export async function openExperimentalCanvas() {
+  try {
+    if (!document.getElementById('telaCanvasCss')) {
+      const link = document.createElement('link');
+      link.id = 'telaCanvasCss';
+      link.rel = 'stylesheet';
+      link.href = '/static/canvas/tela-canvas.css?v=0.5.4';
+      (document.head || document.documentElement || document.body)?.appendChild?.(link);
+    }
+    if (typeof globalThis.openTelaCanvas !== 'function') {
+      if (!_expCanvasLoadPromise) {
+        _expCanvasLoadPromise = new Promise((resolve, reject) => {
+          let script = document.getElementById('telaCanvasJs');
+          const isNew = !script;
+          if (!script) {
+            script = document.createElement('script');
+            script.id = 'telaCanvasJs';
+            script.src = '/static/canvas/tela-canvas.js?v=0.5.4';
+            script.async = true;
+          }
+          const cleanup = () => {
+            script.removeEventListener?.('load', onLoad);
+            script.removeEventListener?.('error', onErr);
+            if (script.onload === onLoad) script.onload = null;
+            if (script.onerror === onErr) script.onerror = null;
+          };
+          const onLoad = () => { cleanup(); resolve(); };
+          const onErr = () => { cleanup(); reject(new Error('无法加载无限画布实验模块')); };
+          if (typeof script.addEventListener === 'function') {
+            script.addEventListener('load', onLoad);
+            script.addEventListener('error', onErr);
+          } else {
+            script.onload = onLoad;
+            script.onerror = onErr;
+          }
+          if (isNew) {
+            (document.body || document.head || document.documentElement)?.appendChild?.(script);
+          }
+          if (typeof globalThis.openTelaCanvas === 'function') {
+            cleanup();
+            resolve();
+          }
+        });
+      }
+      await _expCanvasLoadPromise;
+    }
+    if (typeof globalThis.openTelaCanvas !== 'function') {
+      throw new Error('无限画布入口未就绪');
+    }
+    globalThis.openTelaCanvas();
+  } catch (err) {
+    _expCanvasLoadPromise = null;
+    document.getElementById('telaCanvasJs')?.remove?.();
+    toast(err?.message || '打开无限画布失败');
+  }
+}
+
 registerActions({
   ModalHost,
   openModal,
@@ -1600,4 +1680,5 @@ registerActions({
   unskipStudioUpdate,
   triggerUpdateRestart,
   restartForStudioUpdate,
+  openExperimentalCanvas,
 });

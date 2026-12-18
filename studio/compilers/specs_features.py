@@ -637,12 +637,19 @@ def select_quant_and_lora_flags(
     elif sm == "off":
         flags += ["--spark", "off"]
 
-    # 5. Step cache (TeaCache / Taylor / Reuse)
+    # 5. Step cache (TeaCache / Taylor / Reuse / LiteCa)
     sc = (step_cache or "off").strip().lower()
-    if is_video and not is_remake and sc in ("tea", "taylor", "reuse", "reuse+tea"):
-        flags += ["--step-cache", sc]
-        if step_cache_thresh is not None and float(step_cache_thresh) > 0:
-            flags += ["--step-cache-thresh", f"{float(step_cache_thresh):g}"]
+    if is_video and not is_remake and sc in ("tea", "taylor", "reuse", "reuse+tea", "reuse+taylor", "liteca"):
+        liteca_blocked = (
+            sc == "liteca"
+            and isinstance(tela_caps, dict)
+            and "step_cache_liteca" in tela_caps
+            and not tela_caps.get("step_cache_liteca")
+        )
+        if not liteca_blocked:
+            flags += ["--step-cache", sc]
+            if sc != "liteca" and step_cache_thresh is not None and float(step_cache_thresh) > 0:
+                flags += ["--step-cache-thresh", f"{float(step_cache_thresh):g}"]
 
     # 6. LoRAs & optional pi-H3 DWD adapter (--checkpoint skips preset LoRAs, so omit redundant `--lora none`)
     lora_low = "none" if is_remake else (lora_file or "none").strip().lower()
@@ -1434,12 +1441,24 @@ def _build_latent_upscaler_cli_spec(
     audio_arg: str = "",
     use_window: bool = False,
     tela_caps: dict[str, Any] | None = None,
+    steps: int = 0,
+    mounted_loras: list[str] | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Builds validated `--latent-upscaler` CLI spec (`split`, `refine`, or `upscale_only`, tela v0.5.20+)."""
+    """Builds validated `--latent-upscaler` CLI spec (`split`, `refine`, `upscale_only`, or TaoMate-RefVSR)."""
     raw = (latent_upscaler or "off").strip()
     low = raw.lower()
     if not raw or low in ("off", "none"):
-        return "", {"scale": 1.0, "size": "", "mode": "split", "s1": 0, "s2": 0, "refine_base_steps": 0, "refine_stage2_steps": 0}
+        return "", {
+            "scale": 1.0,
+            "size": "",
+            "mode": "split",
+            "s1": 0,
+            "s2": 0,
+            "refine_base_steps": 0,
+            "refine_stage2_steps": 0,
+            "is_taomate_refvsr": False,
+            "steps": 0,
+        }
 
     compute_tela_capabilities = app_attr("compute_tela_capabilities", _default_compute_tela_capabilities)
     tela_ver = str(doc.get("tela_version") or "")
@@ -1458,6 +1477,7 @@ def _build_latent_upscaler_cli_spec(
 
     lu_list = scan.get("available_latent_upscalers") or []
     matched: dict[str, Any] = {}
+    want_taomate = low in ("taomate", "taomate_refvsr", "taomate-refvsr", "refvsr")
     want_lms = low in ("lms_v01", "lms-v01", "lms")
     want_3dconv = low in ("3d_conv_v1", "3dconv_v1", "3d-conv-v1")
     for u in lu_list:
@@ -1467,14 +1487,33 @@ def _build_latent_upscaler_cli_spec(
         if low == fn.lower() or low == Path(fn).name.lower():
             matched = u
             break
-    if not matched and want_lms:
+    if not matched and want_taomate:
+        for u in lu_list:
+            fn_low = str(u.get("filename") or "").lower()
+            if (
+                str(u.get("variant") or "").lower() == "taomate_refvsr"
+                or "taomate" in fn_low
+                or "refvsr" in fn_low
+                or Path(fn_low).name == "upsampler.safetensors"
+            ):
+                matched = u
+                break
+    elif not matched and want_lms:
         for u in lu_list:
             if str(u.get("variant") or "").lower() == "lms_v01" or "lms" in str(u.get("filename") or "").lower():
                 matched = u
                 break
     elif not matched and want_3dconv:
         for u in lu_list:
-            if str(u.get("variant") or "").lower() == "3d_conv_v1" or "lms" not in str(u.get("filename") or "").lower():
+            fn_low = str(u.get("filename") or "").lower()
+            var_low = str(u.get("variant") or "").lower()
+            if var_low == "3d_conv_v1" or (
+                var_low != "taomate_refvsr"
+                and "lms" not in fn_low
+                and "taomate" not in fn_low
+                and "refvsr" not in fn_low
+                and Path(fn_low).name != "upsampler.safetensors"
+            ):
                 matched = u
                 break
     elif not matched and low in ("auto", "default", "3dconv", "3d-conv") and lu_list:
@@ -1487,7 +1526,9 @@ def _build_latent_upscaler_cli_spec(
     else:
         base_tok = raw.replace("\\", "/")
         if caps.get("latent_upscaler") and not Path(raw).is_file():
-            if want_lms:
+            if want_taomate:
+                miss_msg = "未检测到 TaoMate-RefVSR 2K 潜空间放大器权重，请在「模型管家」下载（`models/latent_upscale_models/taomate_refvsr_upsampler.safetensors`）。"
+            elif want_lms:
                 miss_msg = "未检测到 H3 LMS v0.1 锐度潜空间二采模型，请在「模型管家」下载对应权重（`models/latent_upscale_models/`）。"
             elif want_3dconv:
                 miss_msg = "未检测到 H3 3D-Conv v1 潜空间二采模型，请在「模型管家」下载对应权重（`models/latent_upscale_models/`）。"
@@ -1502,6 +1543,53 @@ def _build_latent_upscaler_cli_spec(
                 message=miss_msg,
                 fix_label="关闭潜空间超分",
                 fix_patch={"latent_upscaler": "off"},
+            )
+
+    base_name_low = Path(base_tok).name.lower()
+    is_taomate_refvsr = bool(
+        want_taomate
+        or "taomate" in base_tok.lower()
+        or "refvsr" in base_tok.lower()
+        or base_name_low == "upsampler.safetensors"
+        or str(matched.get("variant") or "").strip().lower() == "taomate_refvsr"
+    )
+    if is_taomate_refvsr:
+        if "taomate_refvsr" in caps:
+            taomate_ok = bool(caps.get("taomate_refvsr"))
+        else:
+            taomate_ok = bool(compute_tela_capabilities(tela_ver, probe_cli=True).get("taomate_refvsr"))
+        if not taomate_ok:
+            _add_conflict(
+                conflicts,
+                cid="taomate_requires_0524",
+                layer="L0",
+                severity="error",
+                hard=True,
+                message=f"TaoMate-RefVSR 2K 潜空间放大器需 tela v0.5.24+（当前本机为 tela {tela_ver or '未知'}）。",
+                fix_label="关闭潜空间超分",
+                fix_patch={"latent_upscaler": "off"},
+            )
+        has_adapter = False
+        for lr in mounted_loras or []:
+            l_low = str(lr or "").strip().lower().replace("\\", "/")
+            if not l_low or l_low in ("none", "auto"):
+                continue
+            if (
+                "taomate" in l_low
+                or "refvsr" in l_low
+                or Path(l_low).name == "adapter.safetensors"
+                or ("adapter" in l_low and "dwd" not in l_low and "pi_h3" not in l_low and "pih3" not in l_low)
+            ):
+                has_adapter = True
+                break
+        if not has_adapter:
+            _add_conflict(
+                conflicts,
+                cid="taomate_adapter_missing",
+                layer="L3",
+                severity="warn",
+                hard=False,
+                message="已选用 TaoMate-RefVSR 潜空间放大器，但当前未挂载配套 RefVSR Adapter LoRA（`taomate_refvsr_adapter.safetensors` / `adapter.safetensors`），2K 细节还原与一致性会明显减弱。",
             )
 
     if is_remake:
@@ -1543,7 +1631,7 @@ def _build_latent_upscaler_cli_spec(
         lu_mode = "refine"
     if lu_mode not in ("split", "refine", "upscale_only"):
         lu_mode = "split"
-    if lu_mode == "split" and use_window:
+    if lu_mode == "split" and use_window and not is_taomate_refvsr:
         _add_conflict(
             conflicts,
             cid="latent_upscaler_split_window_mutex",
@@ -1559,7 +1647,26 @@ def _build_latent_upscaler_cli_spec(
     v_s2 = 0
     refine_base_steps = 0
     refine_stage2_steps = 0
-    if lu_mode == "split":
+    lu_steps_val = int(steps or 0)
+    if is_taomate_refvsr:
+        raw_dn = float(denoise if denoise is not None else 0.45)
+        if not (0.0 < raw_dn <= 1.0):
+            _add_conflict(
+                conflicts,
+                cid="latent_upscaler_invalid_denoise",
+                layer="L3",
+                severity="error",
+                hard=True,
+                message="后段潜空间精修强度 `denoise` 必须在 (0, 1] 范围内（建议 0.35~0.55）。",
+                fix_label="设为 0.45",
+                fix_patch={"latent_upscaler_denoise": 0.45},
+            )
+            raw_dn = 0.45
+        if lu_mode == "refine" or (lu_mode != "upscale_only" and denoise is not None and abs(raw_dn - 0.45) > 1e-4):
+            parts.append(f"denoise={raw_dn:g}")
+        if lu_steps_val in (1, 2):
+            parts.append(f"steps={lu_steps_val}")
+    elif lu_mode == "split":
         raw_s1 = int(s1 if s1 is not None else 0)
         raw_s2 = int(s2 if s2 is not None else 0)
         k_steps = (len(valid_knots.split(",")) - 1) if valid_knots else 0
@@ -1706,7 +1813,9 @@ def _build_latent_upscaler_cli_spec(
                 fix_patch={"latent_upscaler_scale": 2.0},
             )
             sc_val = 2.0
-        elif abs(sc_val - 2.0) > 1e-3:
+            if is_taomate_refvsr:
+                parts.append(f"x{sc_val:g}")
+        elif is_taomate_refvsr or abs(sc_val - 2.0) > 1e-3:
             parts.append(f"x{sc_val:g}")
 
     return ":".join(parts), {
@@ -1717,6 +1826,8 @@ def _build_latent_upscaler_cli_spec(
         "s2": v_s2,
         "refine_base_steps": refine_base_steps,
         "refine_stage2_steps": refine_stage2_steps,
+        "is_taomate_refvsr": is_taomate_refvsr,
+        "steps": lu_steps_val if is_taomate_refvsr and lu_steps_val in (1, 2) else 0,
     }
 
 
@@ -2429,6 +2540,134 @@ def _build_v0521_inference_flags(
     }
 
 
+_SPECTRAL_COMPAT_SAMPLERS = ("lcm", "euler", "piflow", "res_multistep", "dpmpp_2m")
+_SPECTRAL_INCOMPAT_SAMPLERS = ("er_sde", "res_2s", "euler_ancestral", "dpmpp_2m_sde", "dpmpp_3m_sde")
+
+
+def _normalize_spectral_spec(raw: Any, *, expert_override: bool = False) -> tuple[str, bool]:
+    """Normalizes `--spectral` value (`off | on | speed`, allowing `:suffix` under expert_override)."""
+    val = str(raw or "off").strip().lower()
+    if val in ("", "off", "none"):
+        return "off", True
+    if val in ("on", "speed"):
+        return val, True
+    if val.startswith(("on:", "speed:")):
+        if expert_override and len(val.split(":", 1)[1].strip()) > 0:
+            return val, True
+        return val.split(":", 1)[0], True
+    return "off", False
+
+
+def _validate_and_resolve_spectral(
+    spectral_raw: Any,
+    *,
+    task_kind: str,
+    sampler_eff: str = "",
+    expert_override: bool = False,
+    tela_version: str = "",
+    tela_caps: dict[str, Any] | None = None,
+    conflicts: list[dict[str, Any]],
+    use_window: bool = False,
+    is_remake: bool = False,
+    is_dub: bool = False,
+    is_extend: bool = False,
+    has_guidance: bool = False,
+    has_slg: bool = False,
+    has_inpaint: bool = False,
+    has_controlnet: bool = False,
+    has_latent_upscaler: bool = False,
+    has_pins_or_kf: bool = False,
+) -> tuple[list[str], str]:
+    """Validates Spectral Tracing guards and returns (`flags`, `effective_spectral`)."""
+    norm_val, _ = _normalize_spectral_spec(spectral_raw, expert_override=expert_override)
+    if norm_val == "off":
+        return [], "off"
+
+    compute_tela_capabilities = app_attr("compute_tela_capabilities", _default_compute_tela_capabilities)
+    base_caps = compute_tela_capabilities(tela_version, probe_cli=True)
+    caps = {**base_caps, **(tela_caps if isinstance(tela_caps, dict) else {})}
+    if not caps.get("spectral", False):
+        _add_conflict(
+            conflicts,
+            cid="spectral_requires_0523",
+            layer="L0",
+            severity="error",
+            hard=True,
+            message=f"Spectral 频谱轨迹缓存 (`--spectral`) 需 tela v0.5.23+（当前本机为 tela {tela_version or '未知'}）。",
+            fix_label="关闭 Spectral",
+            fix_patch={"spectral": "off"},
+        )
+        return [], "off"
+
+    eff_spectral = norm_val
+    if (eff_spectral == "speed" or eff_spectral.startswith("speed:")) and not caps.get("spectral_speed", False):
+        _add_conflict(
+            conflicts,
+            cid="spectral_speed_downgraded_0523",
+            layer="L0",
+            severity="warn",
+            hard=False,
+            message=f"`--spectral speed` 极速模式需 tela v0.5.24+（当前本机为 tela {tela_version or '0.5.23'}），已自动降级为标准 `--spectral on`。",
+        )
+        eff_spectral = "on"
+
+    if task_kind == "image" and (eff_spectral == "speed" or eff_spectral.startswith("speed:")):
+        eff_spectral = "on"
+
+    hard_blocked = False
+    samp_low = (sampler_eff or "").strip().lower()
+    if samp_low and (samp_low in _SPECTRAL_INCOMPAT_SAMPLERS or samp_low not in _SPECTRAL_COMPAT_SAMPLERS):
+        _add_conflict(
+            conflicts,
+            cid="spectral_sampler_incompatible",
+            layer="L2",
+            severity="error",
+            hard=True,
+            message=f"Spectral 轨迹预测不兼容 `{samp_low}` 采样器（仅支持 lcm / euler / piflow / res_multistep / dpmpp_2m）。",
+            fix_label="关闭 Spectral",
+            fix_patch={"spectral": "off"},
+        )
+        hard_blocked = True
+
+    mutex_reasons: list[str] = []
+    if use_window:
+        mutex_reasons.append("分窗滑窗 (--window-frames)")
+    if is_remake:
+        mutex_reasons.append("Viggle Remake (--remake)")
+    if is_dub:
+        mutex_reasons.append("无损配音 (--dub)")
+    if is_extend:
+        mutex_reasons.append("视频续写 (--extend)")
+    if has_guidance:
+        mutex_reasons.append("APG/CFG++ 引导 (--guidance)")
+    if has_slg:
+        mutex_reasons.append("跳层引导 (--slg)")
+    if has_inpaint:
+        mutex_reasons.append("局部重绘/遮罩/FaceFix (--canvas / --mask / --facefix / denoise<1)")
+    if has_controlnet:
+        mutex_reasons.append("ControlNet (--controlnet)")
+    if has_latent_upscaler:
+        mutex_reasons.append("潜空间二采 (--latent-upscaler)")
+    if has_pins_or_kf:
+        mutex_reasons.append("关键帧锚定 (--pins / --keyframe-until)")
+    if mutex_reasons:
+        _add_conflict(
+            conflicts,
+            cid="spectral_feature_mutex",
+            layer="L3",
+            severity="error",
+            hard=True,
+            message="`--spectral` 与当前已启用的上游功能互斥：" + "、".join(mutex_reasons) + "。",
+            fix_label="关闭 Spectral",
+            fix_patch={"spectral": "off"},
+        )
+        hard_blocked = True
+
+    if hard_blocked:
+        return [], "off"
+    return ["--spectral", eff_spectral], eff_spectral
+
+
 __all__ = [
     "GUIDE_MP_CARTOON",
     "_TEXT_QUANT_COMPAT_PRECISIONS",
@@ -2446,6 +2685,7 @@ __all__ = [
     "_is_resolved_ckpt_unpruned",
     "_normalize_extra_loras",
     "_normalize_shots_payload",
+    "_normalize_spectral_spec",
     "_parse_dial_entries",
     "_parse_refmod_entries",
     "_parse_window_blend",
@@ -2458,6 +2698,7 @@ __all__ = [
     "_resolve_nested_catalog_vae",
     "_resolve_quant_text_encoder_cli",
     "_validate_and_format_ref_list",
+    "_validate_and_resolve_spectral",
     "resolve_auto_checkpoint_and_lora",
     "resolve_dwd_adapter",
     "resolve_preview_cli_value",

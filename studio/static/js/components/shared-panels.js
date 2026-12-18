@@ -466,6 +466,16 @@ export function buildGroupedLoraHtml(loras, wantRole, allowAuto, isNativeImage =
   return html;
 }
 
+export function _isTaomateLu(uOrVal) {
+  if (uOrVal && typeof uOrVal === 'object') {
+    if (String(uOrVal.variant || '').toLowerCase() === 'taomate_refvsr') return true;
+    uOrVal = uOrVal.filename || '';
+  }
+  const low = String(uOrVal || '').toLowerCase();
+  const base = low.split(/[\\/]/).pop() || '';
+  return low.includes('taomate') || low.includes('refvsr') || base === 'upsampler.safetensors';
+}
+
 export function populateModelSelectors() {
   const m = appStatus?.models || {};
   const dits = m.available_dit || [];
@@ -504,8 +514,8 @@ export function populateModelSelectors() {
   ['video', 'swap', 'image'].forEach(k => renderExtraLoras(k));
 
   const lus = m.available_latent_upscalers || [];
-  const has3d = lus.some(u => u.variant === '3d_conv_v1' || !String(u.filename || '').toLowerCase().includes('lms'));
-  const hasLms = lus.some(u => u.variant === 'lms_v01' || String(u.filename || '').toLowerCase().includes('lms'));
+  const has3d = lus.some(u => u.variant === '3d_conv_v1' || (!_isTaomateLu(u) && !String(u.filename || '').toLowerCase().includes('lms')));
+  const hasLms = lus.some(u => u.variant === 'lms_v01' || (!_isTaomateLu(u) && String(u.filename || '').toLowerCase().includes('lms')));
   const extraLus = lus.filter(u => {
     const fn = String(u.filename || '').toLowerCase();
     return fn !== 'minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors'
@@ -513,7 +523,10 @@ export function populateModelSelectors() {
       && fn !== 'h3_upscaler_lms_v0.1.safetensors'
       && fn !== 'h3_upscaler_lms_v0.1_fp32.safetensors';
   });
-  const luExtraOpts = extraLus.map(u => `<option value="${esc(u.filename)}" data-i18n-skip>${esc(u.filename)} (${u.size_gb}G)</option>`).join('');
+  const luExtraOpts = extraLus.map(u => {
+    const lbl = _isTaomateLu(u) ? `TaoMate-RefVSR 2K · ${u.filename}` : u.filename;
+    return `<option value="${esc(u.filename)}" data-i18n-skip>${esc(lbl)}${u.size_gb != null ? ` (${u.size_gb}G)` : ''}</option>`;
+  }).join('');
   const luHtml = `<option value="off">关闭</option><option value="auto">自动选择已装二采模型</option>`
     + `<option value="3d_conv_v1">H3 3D-Conv v1 · 自然通用${has3d ? ' · 已就绪' : ' (未下载)'}</option>`
     + `<option value="lms_v01">H3 LMS v0.1 · 锐度增强${hasLms ? ' · 已就绪' : ' (未下载)'}</option>${luExtraOpts}`;
@@ -702,13 +715,15 @@ export function refreshCompatibilitySelects() {
   const gateSelect = (ids, fallback, shouldDisable) => {
     ids.forEach(id => {
       const sel = document.getElementById(id);
-      if (!sel) return;
+      if (!sel || !sel.options) return;
       for (const opt of sel.options) opt.disabled = !!shouldDisable(opt.value);
-      if (sel.selectedOptions[0]?.disabled) sel.value = fallback;
+      const curDisabled = sel.selectedOptions?.[0]?.disabled
+        || [...sel.options].find(o => o.value === sel.value)?.disabled;
+      if (curDisabled) sel.value = fallback;
     });
   };
 
-  // L0 + version gating for Attention quant, Video VAE decode, DnA --ref-cache, and samplers
+  // L0 + version gating for Attention quant, Video VAE decode, DnA --ref-cache, LiteCa, Spectral, and samplers
   gateSelect(['pvAttnQuant', 'psAttnQuant'], 'auto', v => v === 'fp4' && ((cc > 0 && cc < 120) || caps.attn_fp4 === false));
   gateSelect(['pvVaeDec', 'psVaeDec'], 'int8', v => (
     (v === 'int4' && cc >= 90)
@@ -716,13 +731,33 @@ export function refreshCompatibilitySelects() {
     || (v === 'fp16' && appStatus?.env?.doctor?.tela_exists && caps.vae_video_dec_fp16 === false)
   ));
   gateSelect(['pvRefCache', 'psRefCache'], 'off', v => caps.ref_cache === false && v !== 'off');
+  gateSelect(['pvStepCache', 'psStepCache'], 'off', v => v === 'liteca' && caps.step_cache_liteca === false);
+  const spectralFb = caps.spectral === false ? 'off' : 'on';
+  gateSelect(['pvSpectral', 'psSpectral'], spectralFb, v => (
+    (v === 'on' && caps.spectral === false)
+    || (v === 'speed' && caps.spectral_speed === false)
+  ));
   gateSelect(['pvSampler'], 'auto', v => (
     (v === 'res_multistep' && caps.res_multistep === false)
     || (['euler_ancestral', 'dpmpp_2m', 'dpmpp_2m_sde', 'er_sde', 'dpmpp_3m_sde'].includes(v) && caps.multistep_samplers === false)
   ));
 
+  syncStepCacheKnobVisibility();
   invokeAction('enforceManualFoolproofing');
   syncAllSearchSelects();
+}
+
+export function syncStepCacheKnobVisibility() {
+  const pvSc = String(document.getElementById('pvStepCache')?.value || 'off').toLowerCase();
+  const hidePv = pvSc === 'off' || pvSc === 'liteca';
+  ['pvStepCacheThreshWrap', 'pvStepCacheThresh'].forEach(id => {
+    document.getElementById(id)?.classList?.toggle('hidden', hidePv);
+  });
+  const psSc = String(document.getElementById('psStepCache')?.value || 'off').toLowerCase();
+  const hidePs = psSc === 'off' || psSc === 'liteca';
+  ['psStepCacheThreshWrap', 'psStepCacheThresh'].forEach(id => {
+    document.getElementById(id)?.classList?.toggle('hidden', hidePs);
+  });
 }
 
 export function updateImgEngineBadge() {
@@ -1088,7 +1123,7 @@ export function _calcPipelineSizeInfo(kind) {
       if (m) stage2Size = `${Math.round(Number(m[1]) * luScale)}x${Math.round(Number(m[2]) * luScale)}`;
     }
   }
-  const luLabel = luLow.includes('lms') ? 'LMS v0.1' : (luLow === '3d_conv_v1' || luLow.includes('3d_conv') ? '3D-Conv v1' : '潜空间二采');
+  const luLabel = _isTaomateLu(lu) ? 'TaoMate-RefVSR' : (luLow.includes('lms') ? 'LMS v0.1' : (luLow === '3d_conv_v1' || luLow.includes('3d_conv') ? '3D-Conv v1' : '潜空间二采'));
 
   const up = String(st.upscaler || 'off').trim();
   const upLow = up.toLowerCase();
@@ -1138,10 +1173,12 @@ export function _resolveBoundLatentUpscaler(selVal) {
     const bn = fn.split('/').pop();
     return low === fn || low === bn;
   });
-  if (!hit && (low === 'lms_v01' || low === 'lms-v01' || low === 'lms')) {
-    hit = lus.find(u => String(u.variant || '').toLowerCase() === 'lms_v01' || String(u.filename || '').toLowerCase().includes('lms'));
+  if (!hit && _isTaomateLu(low)) {
+    hit = lus.find(u => _isTaomateLu(u));
+  } else if (!hit && (low === 'lms_v01' || low === 'lms-v01' || low === 'lms')) {
+    hit = lus.find(u => String(u.variant || '').toLowerCase() === 'lms_v01' || (!_isTaomateLu(u) && String(u.filename || '').toLowerCase().includes('lms')));
   } else if (!hit && (low === '3d_conv_v1' || low === '3dconv_v1' || low === '3d-conv-v1')) {
-    hit = lus.find(u => String(u.variant || '').toLowerCase() === '3d_conv_v1' || !String(u.filename || '').toLowerCase().includes('lms'));
+    hit = lus.find(u => String(u.variant || '').toLowerCase() === '3d_conv_v1' || (!_isTaomateLu(u) && !String(u.filename || '').toLowerCase().includes('lms')));
   } else if (!hit && (low === 'auto' || low === 'default' || low === '3dconv' || low === '3d-conv')) {
     hit = lus[0] || null;
   }
@@ -1178,6 +1215,11 @@ export function _refreshChainedUpscaleUi(kind) {
       }
     });
     const hit = pipe.luEnabled ? _resolveBoundLatentUpscaler(st.latentUpscaler) : null;
+    const pxLu = kind === 'video' ? 'pv' : 'ps';
+    const isTaomate = pipe.luEnabled && (_isTaomateLu(st.latentUpscaler) || (String(st.latentUpscaler || '').toLowerCase() === 'auto' && _isTaomateLu(hit)));
+    document.getElementById(pxLu + 'LuStepsRow')?.classList?.toggle('hidden', !isTaomate);
+    const luStepsEl = document.getElementById(pxLu + 'LuSteps');
+    if (luStepsEl && document.activeElement !== luStepsEl) luStepsEl.value = String([1, 2].includes(Number(st.latentUpscalerSteps)) ? Number(st.latentUpscalerSteps) : 0);
     const bindHtml = !pipe.luEnabled
       ? ''
       : (hit
@@ -1239,8 +1281,8 @@ export function setLatentUpscaleEnabled(kind, enabled) {
     let nextLu = (st.latentUpscaler && st.latentUpscaler !== 'off') ? st.latentUpscaler : st.lastLatentUpscaler;
     if (!nextLu || nextLu === 'off') {
       const lus = appStatus?.models?.available_latent_upscalers || [];
-      const has3d = lus.some(u => u.variant === '3d_conv_v1' || !String(u.filename || '').toLowerCase().includes('lms'));
-      const hasLms = lus.some(u => u.variant === 'lms_v01' || String(u.filename || '').toLowerCase().includes('lms'));
+      const has3d = lus.some(u => u.variant === '3d_conv_v1' || (!_isTaomateLu(u) && !String(u.filename || '').toLowerCase().includes('lms')));
+      const hasLms = lus.some(u => u.variant === 'lms_v01' || (!_isTaomateLu(u) && String(u.filename || '').toLowerCase().includes('lms')));
       nextLu = has3d ? '3d_conv_v1' : (hasLms ? 'lms_v01' : (lus[0]?.filename || '3d_conv_v1'));
     }
     syncLatentUpscale(kind, 'latentUpscaler', nextLu);
@@ -1299,6 +1341,11 @@ export function syncLatentUpscale(kind, field, val) {
     }
   } else if (field === 'size') {
     st.latentUpscalerSize = String(val || '').trim();
+  } else if (field === 'steps') {
+    const s = Number(val);
+    st.latentUpscalerSteps = [1, 2].includes(s) ? s : 0;
+    const stEl = document.getElementById(px + 'LuSteps');
+    if (stEl && document.activeElement !== stEl) stEl.value = String(st.latentUpscalerSteps);
   }
   const lm = st.latentUpscalerMode || 'split';
   document.getElementById(px + 'LuSplitRow')?.classList?.toggle('hidden', lm !== 'split');
@@ -1599,6 +1646,7 @@ registerActions({
   _serializeExtraLoras,
   populateRefmodSelects,
   refreshCompatibilitySelects,
+  syncStepCacheKnobVisibility,
   updateImgEngineBadge,
   autoRecipeLabel,
   updateAutoRecipeLabel,

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import mimetypes
 import os
 from pathlib import Path
@@ -27,8 +28,10 @@ from studio.compilers.media_grid import (
 )
 from studio.compilers.solver_guards import _lint_prompt_density
 from studio.core.config_store import load_config
-from studio.core.context import OUTPUT_DIR, app_attr
+from studio.core.context import OUTPUT_DIR, app_attr, no_window_flags
 from studio.core.hardware_doctor import find_tool
+
+logger = logging.getLogger("tela_studio")
 from studio.h3_prompt_skill import (
     H3_MAX_TOKENS,
     H3_TEMPERATURE,
@@ -99,6 +102,11 @@ def format_extra_ref_roles_prompt(
         f"<Picture {idx + 2}> provides {describe_extra_ref_role(roles[idx] if idx < len(roles) else '')}."
         for idx in range(count)
     ]
+
+
+def _extract_bg_pic_indices(extra_roles: list[str] | tuple[str, ...] | None) -> list[int]:
+    """Returns 1-based `<Picture K>` indices (starting at 2) whose role is `bg`."""
+    return [idx + 2 for idx, r in enumerate(extra_roles or []) if str(r or "").strip().lower() == "bg"]
 
 
 def _parse_comfy_workflow_json(raw_json: str, models_dir: str = "", gpu_cc: int = 0) -> dict[str, Any]:
@@ -612,14 +620,14 @@ def _video_frames_to_data_uri(video_path: Path) -> str:
     if portrait:
         cell_w, cell_h = (288, 512) if cols == 3 else (216, 384)
     else:
-        cell_w, cell_h = (448, 252) if cols == 3 else (336, 189)
+        cell_w, cell_h = (448, 252) if cols == 3 else (352, 198)
     bar, head = 24, 42
     fs = 14 if cell_w >= 288 else 11
     inputs: list[str] = []
     for ts in stamps:
         inputs += ["-ss", f"{ts:.2f}", "-i", str(video_path)]
     fit = (
-        f"scale={cell_w}:{cell_h}:force_original_aspect_ratio=decrease,"
+        f"scale={cell_w}:{cell_h}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
         f"pad={cell_w}:{cell_h}:(ow-iw)/2:(oh-ih)/2,setsar=1"
     )
     font = _frame_label_font()
@@ -651,20 +659,54 @@ def _video_frames_to_data_uri(video_path: Path) -> str:
             )
         return graph
 
-    tmp_jpg = out_dir / "cache" / f"_vlm_{os_mod.getpid()}_{int(time.time() * 1000)}.jpg"
+    pid = os_mod.getpid()
+    ts_ms = int(time.time() * 1000)
+    cache_dir = out_dir / "cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tmp_jpg = cache_dir / f"_vlm_{pid}_{ts_ms}.jpg"
+    no_win = app_attr("no_window_flags", no_window_flags)(sub_mod, os_mod)
+    last_err = ""
     try:
-        proc = None
         for attempt in (("labels", "plain") if font else ("plain",)):
             graph = _build_graph(attempt == "labels")
-            proc = sub_mod.run(
-                [ffmpeg, "-y", "-v", "error", *inputs, "-filter_complex", graph, "-q:v", "2", "-frames:v", "1", str(tmp_jpg)],
-                capture_output=True,
-                timeout=45,
-                creationflags=sub_mod.CREATE_NO_WINDOW if os_mod.name == "nt" else 0,
-            )
-            if proc.returncode == 0 and tmp_jpg.is_file() and tmp_jpg.stat().st_size > 0:
-                return "data:image/jpeg;base64," + base64.b64encode(tmp_jpg.read_bytes()).decode("ascii")
-        raise HTTPException(status_code=500, detail="从原视频抽取画面失败，请确认视频文件完整。")
+            fc_file = cache_dir / f"_vlm_fc_{pid}_{ts_ms}_{attempt}.txt"
+            use_script = False
+            try:
+                fc_file.write_text(graph, encoding="utf-8")
+                use_script = True
+            except OSError:
+                use_script = False
+            try:
+                arg_variants = (
+                    (["-filter_complex_script", str(fc_file)], ["-/filter_complex", str(fc_file)])
+                    if use_script
+                    else (["-filter_complex", graph],)
+                )
+                for v_idx, filter_args in enumerate(arg_variants):
+                    proc = sub_mod.run(
+                        [ffmpeg, "-y", "-v", "error", *inputs, *filter_args, "-q:v", "2", "-frames:v", "1", str(tmp_jpg)],
+                        capture_output=True,
+                        timeout=45,
+                        creationflags=no_win,
+                    )
+                    if proc.returncode == 0 and tmp_jpg.is_file() and tmp_jpg.stat().st_size > 0:
+                        return "data:image/jpeg;base64," + base64.b64encode(tmp_jpg.read_bytes()).decode("ascii")
+                    raw_err = getattr(proc, "stderr", b"") or b""
+                    err_txt = (
+                        raw_err.decode("utf-8", errors="replace")
+                        if isinstance(raw_err, (bytes, bytearray))
+                        else str(raw_err)
+                    )
+                    err_tail = " ".join(err_txt.strip().splitlines()[-3:]).strip()
+                    last_err = f"rc={getattr(proc, 'returncode', -1)}" + (f": {err_tail[:240]}" if err_tail else "")
+                    if v_idx == 0 and "filter_complex_script" in err_txt and "unrecognized option" in err_txt.lower():
+                        continue
+                    logger.warning("ffmpeg contact sheet attempt=%s failed (%s)", attempt, last_err)
+                    break
+            finally:
+                fc_file.unlink(missing_ok=True)
+        detail_msg = "从原视频抽取画面失败，请确认视频文件完整" + (f"（{last_err}）" if last_err else "") + "。"
+        raise HTTPException(status_code=500, detail=detail_msg)
     finally:
         tmp_jpg.unlink(missing_ok=True)
 
@@ -772,6 +814,8 @@ def _compose_six_section(
     swap_scene_note: str = "",
 ) -> str:
     """Programmatically assembles an official 6-section Ref2VA swap prompt from structured analysis."""
+    bg_pics = [p for p in _extract_bg_pic_indices(extra_ref_roles) if 2 <= p <= pic_count] if (extra_ref_roles is not None and pic_count > 1) else []
+    bg_pic_set = set(bg_pics)
     desc_by_pic: dict[int, str] = {}
     for item in (an.get("cast") or []):
         if not isinstance(item, dict):
@@ -779,6 +823,8 @@ def _compose_six_section(
         try:
             idx = int(item.get("pic"))
         except Exception:
+            continue
+        if idx in bg_pic_set:
             continue
         d = _scrub_performer(str(item.get("desc") or "").strip())
         if d:
@@ -789,6 +835,7 @@ def _compose_six_section(
 
     style = _inline_phrase(_scrub_performer(str(an.get("style") or ""))) or "the same visual style as <Video 1>"
     scene = _inline_phrase(str(an.get("scene") or ""))
+    scene_bg = _inline_phrase(_scrub_performer(str(an.get("scene_bg") or "")))
     soundscape = _scrub_performer(_inline_phrase(str(an.get("soundscape") or "")))
     music_raw = re.sub(r"\s+", " ", str(an.get("music") or "").strip())
     music = "N/A" if (not music_raw or re.match(r"^n\s*/?\s*a\b", music_raw, re.I)) else _inline_phrase(music_raw)
@@ -799,7 +846,10 @@ def _compose_six_section(
         else (" Keep authentic anime styling and proportions." if char_type == "anime" else "")
     )
     turn_note = " Render only ONE unified character from the multi-view sheet." if is_turnaround else ""
-    env_phrase = "scene, background, lighting, props, framing, lens and camera movement" if keep_bg else "framing, lens, camera movement and motion timing"
+    if bg_pics:
+        env_phrase = "framing, lens, camera movement and motion timing"
+    else:
+        env_phrase = "scene, background, lighting, props, framing, lens and camera movement" if keep_bg else "framing, lens, camera movement and motion timing"
 
     out: list[str] = ["subject_definitions:"]
     for i in range(1, n_cast + 1):
@@ -813,12 +863,18 @@ def _compose_six_section(
         roles_list = list(extra_ref_roles or [])
         for idx in range(pic_count - 1):
             pic_idx = idx + 2
-            role_txt = describe_extra_ref_role(roles_list[idx] if idx < len(roles_list) else "")
-            extra_desc = desc_by_pic.get(pic_idx)
-            out.append(
-                f"<Picture {pic_idx}> provides {role_txt}."
-                + (f" {extra_desc}" if extra_desc else "")
-            )
+            if pic_idx in bg_pic_set:
+                bg_desc_clause = scene_bg or "the environment, architecture, props, lighting and color palette shown in the background reference"
+                out.append(
+                    f"<Picture {pic_idx}> is an environment and background reference, not a character: {bg_desc_clause}."
+                )
+            else:
+                role_txt = describe_extra_ref_role(roles_list[idx] if idx < len(roles_list) else "")
+                extra_desc = desc_by_pic.get(pic_idx)
+                out.append(
+                    f"<Picture {pic_idx}> provides {role_txt}."
+                    + (f" {extra_desc}" if extra_desc else "")
+                )
     out.append(
         "<Video 1> is the source reference video supplying motion and camera trajectory, in which performers are replaced by "
         + ", ".join(subs)
@@ -827,12 +883,16 @@ def _compose_six_section(
     if keep_audio:
         out.append("<Audio 1> is the original audio track of <Video 1> reused continuously.")
 
+    bg_replace_clauses = " ".join(f"Replace the background in <Video 1> with <Picture {k}>." for k in bg_pics)
+    bg_setting_summary = f" The target setting, lighting and atmosphere come from {scene_bg}." if (bg_pics and scene_bg) else ""
     out += [
         "",
         "summary:",
         f"[video editing + reference generation{' + audio reuse' if keep_audio else ''}] "
         f"The target video is an edited version of <Video 1>. Replace the source performer(s) with {', '.join(subs)} "
-        f"from frame 1 through the final frame; the {env_phrase} follow <Video 1>.",
+        f"from frame 1 through the final frame; "
+        + (f"{bg_replace_clauses}{bg_setting_summary} " if bg_pics else "")
+        + f"the {env_phrase} follow <Video 1>.",
         "",
         "retention_analysis:",
     ]
@@ -840,18 +900,30 @@ def _compose_six_section(
         out.append(
             f"<Subject {i}> (every shot): fully_preserved - the face, hair, skin, body proportions, outfit and accessories from <Picture {i}>."
         )
+    for k in bg_pics:
+        out.append(
+            f"<Picture {k}> (environment, architecture, lighting and color palette): fully_preserved - the set, architecture, props, lighting and palette match <Picture {k}>."
+        )
     out.append(
-        f"<Video 1> ({env_phrase}): {'fully_preserved' if keep_bg else 'weak_reference'} - layout, timing and motion trajectory follow <Video 1>."
+        f"<Video 1> ({env_phrase}): {'fully_preserved' if (keep_bg and not bg_pics) else 'weak_reference'} - layout, timing and motion trajectory follow <Video 1>."
     )
     if keep_audio:
         out.append("<Audio 1>: fully_copy - the original synchronized audio of <Video 1> is preserved intact.")
 
     out += ["", "detailed_description:"]
-    stage_txt = (
-        f"the setting follows {scene}"
-        if (keep_bg and scene)
-        else ("the setting matches <Video 1>" if keep_bg else "the motion staging follows <Video 1>")
-    )
+    if bg_pics:
+        bg_tags = ", ".join(f"<Picture {k}>" for k in bg_pics)
+        stage_txt = (
+            f"Replace the background in <Video 1> with {bg_tags}, where the setting features {scene_bg}"
+            if scene_bg
+            else f"Replace the background in <Video 1> with {bg_tags}"
+        )
+    else:
+        stage_txt = (
+            f"the setting follows {scene}"
+            if (keep_bg and scene)
+            else ("the setting matches <Video 1>" if keep_bg else "the motion staging follows <Video 1>")
+        )
     scene_note_clean = " ".join((swap_scene_note or "").split()).strip()
     out.append(
         f"The target video features {style}. {', '.join(subs)} appear from the opening frame onwards, "
@@ -1170,6 +1242,8 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
             extra_roles.append(str(raw_roles[idx]).strip() if idx < len(raw_roles) else "")
     pic_count = 1 + len(extra_paths)
 
+    bg_pics = _extract_bg_pic_indices(extra_roles)
+    bg_pic_set = set(bg_pics)
     content: list[dict[str, Any]] = [
         {"type": "text", "text": "<Picture 1> (New replacement character reference):"},
         {"type": "image_url", "image_url": {"url": img_uri_fn(role_path, max_side=640)}},
@@ -1177,7 +1251,14 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
     for i, (ep, role_tag) in enumerate(zip(extra_paths, extra_roles), 2):
         role_desc_txt = describe_extra_ref_role(role_tag)
         tag_badge = f" [{role_tag}]" if role_tag else ""
-        content.append({"type": "text", "text": f"<Picture {i}>{tag_badge} ({role_desc_txt}):"})
+        if i in bg_pic_set:
+            label_txt = (
+                f"<Picture {i}>{tag_badge} (ENVIRONMENT / BACKGROUND REFERENCE ONLY — NOT A CHARACTER; "
+                "describe only environment, architecture, props, lighting and color palette, ignoring any people):"
+            )
+        else:
+            label_txt = f"<Picture {i}>{tag_badge} ({role_desc_txt}):"
+        content.append({"type": "text", "text": label_txt})
         content.append({"type": "image_url", "image_url": {"url": img_uri_fn(ep, max_side=640)}})
     content.append({"type": "text", "text": "<Video 1> sampled frame grid (chronological L->R top->bottom):"})
     content.append({"type": "image_url", "image_url": {"url": vid_uri_fn(vid_path)}})
@@ -1191,20 +1272,36 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
     extra_role_hint = ""
     if extra_paths:
         role_lines = [
-            f"<Picture {i}> role: {describe_extra_ref_role(r)}"
+            (
+                f"<Picture {i}> role: ENVIRONMENT / BACKGROUND REFERENCE ONLY — NOT A CHARACTER"
+                if i in bg_pic_set
+                else f"<Picture {i}> role: {describe_extra_ref_role(r)}"
+            )
             for i, r in enumerate(extra_roles, 2)
         ]
         extra_role_hint = " Auxiliary reference asset roles: " + "; ".join(role_lines) + "."
     scene_hint = f' Follow the user scene/action/camera guidance: "{scene_note[:800]}".' if scene_note else ""
+    bg_tags = ", ".join(f"<Picture {k}>" for k in bg_pics)
+    bg_anti_subj2 = (
+        f" CRITICAL: {bg_tags} is ENVIRONMENT / BACKGROUND REFERENCE ONLY — NOT A CHARACTER; lock cast strictly to pic=1 (<Subject 1>) with ZERO <Subject 2>."
+        if bg_pics
+        else ""
+    )
 
     style_mode = (req.prompt_style or "h3_6section").strip().lower()
     if style_mode == "h3_6section":
+        scene_bg_schema = (
+            f'- "scene_bg": "25-40 word English description of ONLY environment, architecture, props, lighting and color palette shown in {bg_tags} (ignore any people)"\n'
+            if bg_pics
+            else ""
+        )
         sys_prompt = (
             "You analyze character-swap assets for MiniMax-H3 Ref2VA and return STRICT JSON only (no markdown fences).\n"
             f"Images supplied: <Picture 1..{pic_count}> = replacement character & auxiliary reference assets; last image = <Video 1> sampled frame grid.\n"
             + (f"{extra_role_hint.strip()}\n" if extra_role_hint else "")
+            + (f"{bg_anti_subj2.strip()}\n" if bg_anti_subj2 else "")
             + (f"{scene_hint.strip()}\n" if scene_hint else "")
-            + "CRITICAL: Describe character appearance ONLY from <Picture N>, and NEVER describe the original source performer's appearance or clothing inside scene/shots.\n"
+            + "CRITICAL: Describe character appearance ONLY from <Picture 1> (never invent extra characters from background references), and NEVER describe the original source performer's appearance or clothing inside scene/shots.\n"
             "Use positive wording only (avoid 'never/not/no/without').\n"
             'Return JSON with keys:\n'
             '- "char_type": "realistic" | "cartoon_3d" | "anime"\n'
@@ -1212,17 +1309,22 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
             '- "target_desc": short phrase identifying who to replace in multi-person shots, or "" for solo shots\n'
             '- "style": concise visual look phrase (e.g. "live-action photorealistic footage")\n'
             '- "scene": setting and lighting description of <Video 1>\n'
-            '- "cast": [{"pic": 1, "desc": "25-40 word English description of visible face, hair, outfit and accessories in <Picture 1>"}]\n'
+            + scene_bg_schema
+            + '- "cast": [{"pic": 1, "desc": "25-40 word English description of visible face, hair, outfit and accessories in <Picture 1>"}] (ONLY pic=1; ZERO <Subject 2>)\n'
             '- "shots": [{"framing": "...", "camera": "...", "action": "motion and timing in <Video 1> without naming original performer traits", "sound": "..."}]\n'
             '- "soundscape": concise ambient sound description\n'
             '- "music": "N/A"'
         )
     else:
-        multi_rule = (
-            f"You have <Picture 1..{pic_count}>.{extra_role_hint}"
-            if pic_count > 1
-            else "CRITICAL: Only ONE reference image <Picture 1> exists; describe only <Subject 1> / <Picture 1> and use ZERO <Picture 2> tags."
-        )
+        if bg_pics:
+            multi_rule = (
+                f"You have <Picture 1..{pic_count}>.{extra_role_hint}{bg_anti_subj2} "
+                "Explicitly instruct replacing the background of <Video 1> with the background reference image while using ZERO <Subject 2> tags."
+            )
+        elif pic_count > 1:
+            multi_rule = f"You have <Picture 1..{pic_count}>.{extra_role_hint}"
+        else:
+            multi_rule = "CRITICAL: Only ONE reference image <Picture 1> exists; describe only <Subject 1> / <Picture 1> and use ZERO <Picture 2> tags."
         sys_prompt = (
             "Write a concise single-paragraph English prompt for MiniMax-H3 character swap. Use positive wording only.\n"
             + multi_rule
@@ -1619,12 +1721,23 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
     eff_extra_count = max(0, int(req.extra_ref_count or 0))
     if eff_extra_count == 0 and any(str(r or "").strip() for r in roles_list):
         eff_extra_count = max(idx + 1 for idx, r in enumerate(roles_list) if str(r or "").strip())
+    bg_pics_polish = _extract_bg_pic_indices(roles_list[:eff_extra_count] if eff_extra_count > 0 else roles_list)
     if eff_extra_count > 0:
         role_clauses = [
-            f"<Picture {idx + 2}> ({describe_extra_ref_role(roles_list[idx] if idx < len(roles_list) else '')})"
+            (
+                f"<Picture {idx + 2}> (ENVIRONMENT / BACKGROUND REFERENCE ONLY — NOT A CHARACTER; use only to replace background setting, lighting and palette, NEVER as a character or <Subject 2>)"
+                if (idx + 2) in bg_pics_polish
+                else f"<Picture {idx + 2}> ({describe_extra_ref_role(roles_list[idx] if idx < len(roles_list) else '')})"
+            )
             for idx in range(eff_extra_count)
         ]
         swap_extra_hint = "Reference additional assets with exact roles: " + "; ".join(role_clauses) + ". "
+        if bg_pics_polish:
+            bg_tags_pol = ", ".join(f"<Picture {k}>" for k in bg_pics_polish)
+            swap_extra_hint += (
+                f"Lock character identity strictly to <Subject 1> from <Picture 1> with ZERO <Subject 2>; "
+                f"replace the background in <Video 1> with {bg_tags_pol} and describe ONLY its environment, architecture, props, lighting and palette. "
+            )
     else:
         swap_extra_hint = ""
     swap_scene_hint = (
@@ -1808,6 +1921,7 @@ __all__ = [
     "_compose_six_section",
     "_ensure_upload_path",
     "_execute_h3_skill_chat",
+    "_extract_bg_pic_indices",
     "_extract_llm_content",
     "_frame_label_font",
     "_image_caption_language_rule",

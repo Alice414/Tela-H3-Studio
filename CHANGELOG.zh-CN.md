@@ -6,6 +6,48 @@
 
 ---
 
+## v0.5.4（2026-12-18）
+
+### 全量适配 `sfumato-ai/tela v0.5.23–0.5.24` 引擎（`BEST_TELA_VERSION = "0.5.24"`）
+- **Spectral 频谱轨迹缓存（`--spectral off|on|speed`）与 LiteCa 步缓存（`--step-cache liteca`）**：
+  - 新增 Spectral 频谱轨迹预测缓存（`--spectral off|on|speed`），支持在 `v0.5.23` 上自动将 `speed` 降级为标准 `on`，并配套 L2/L3 采样器与上游功能互斥校验。
+  - 新增 LiteCa 步缓存（`--step-cache liteca`，需 `v0.5.24+`），当总步数 `< 10` 或采样器不匹配时给出引擎自动旁路（bypass）提示。
+- **Windows 内置 `codec_gazer` 动态解锁、`TaoMate-RefVSR` 2K 潜空间放大与可选 NVENC 编码**：
+  - 通过 `tela doctor --json`（`media.codec_gazer`）动态探测并解锁 Windows 内置 `codec_gazer` 视频分析器，不再硬性拦截。
+  - 新增原生 **TaoMate-RefVSR** 2K 潜空间放大器（`taomate_refvsr_upsampler.safetensors`）与配套 Ref2VA Adapter LoRA（`taomate_refvsr_adapter.safetensors`），支持 1~2 步 `--latent-upscaler-steps` 调控与 L0/L1/L3 适配器检查。
+  - 在「设置」新增 `tela v0.5.24+` 可选 NVENC 硬件视频编码参数（`--video-codec libx264|auto|h264_nvenc` 与 `--video-preset`）。
+
+### Linux 支持（公测版）（[PR #9](https://github.com/panxxpan/Tela-H3-Studio/pull/9)，感谢 [@helloHub1212](https://github.com/helloHub1212)）
+- **跨平台启动脚本、环境发现与 Windows + Linux 统一发布包**：
+  - 新增 `启动Tela创作中台.sh` 与 `studio/bootstrap.sh`，支持自动探测 Python 3.9+、安装依赖至 `.deps/` 或 `.venv/`、多目录自动定位 Linux `tela` 二进制（`bin/tela`、`tela-linux-x86_64-*`、`PATH` 及 `TELA_ROOT` / `TELA_EXE`）并自动注入 `LD_LIBRARY_PATH`。
+  - 适配 `/proc/meminfo` 系统内存读取、`zenity`/`kdialog`/`yad` 原生文件/目录选择器、`xdg-open` 打开文件夹、POSIX `no_window_flags` 子进程标记及 Linux/macOS 系统包管理器 FFmpeg 安装提示。
+  - 升级 `tools/build_release.py` 与 `studio/core/integrity_guard.py`，实现 Windows + Linux 单一统一发布包构建，自动为 `.sh` 写入 `0o100755` 可执行权限并纳入 RSA-2048/SHA-256 完整性校验范围。
+
+### 实验性无限画布（Beta）（[PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69)，感谢 [@Alice414](https://github.com/Alice414)）
+- **懒加载独立入口与媒体白名单安全导出（`studio/static/canvas/*`、`studio/routes/canvas_routes.py`、`docs/infinite-canvas.md`）**：
+  - 顶栏右侧新增按需懒加载的 `∞ 无限画布 [实验]` 隔离入口与 Beta 测试提示横幅，不影响主舞台首屏加载与原有功能。
+  - 新增 `/canvas/choose-export-location` 与 `/canvas/export-assets` 接口，严格校验路径边界，仅允许导出 `OUTPUT_DIR` / `UPLOAD_DIR` 内的合法媒体文件。
+
+### 主舞台与作品画廊细节优化（[PR #73](https://github.com/panxxpan/Tela-H3-Studio/pull/73)，感谢 [@pokedo0](https://github.com/pokedo0)）
+- **可折叠舞台提示词、双层紧凑参数网格与 SVG 收藏角标**：
+  - 舞台顶部提示词支持折叠/展开并持久化状态。
+  - 将舞台生成参数面板重构为双层紧凑网格，支持 `<wbr>` 优雅换行与耗时本地化展示。
+  - 画廊卡片升级为 `19x19` 圆形 SVG 星标按钮及收藏数量角标。
+
+### 社区修复与增强
+- **多参合拍 FL2VA 底座与可选首尾帧锚点（[Issue #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66)，感谢 [@Weller2018](https://github.com/Weller2018)）**：
+  - 多参合拍模式支持搭配 FL2VA 底座并开放可折叠的首尾帧锚点输入区及一致性建议提示。
+- **视频换人背景参考抗 `<Subject 2>` 隔离（[Issue #70](https://github.com/panxxpan/Tela-H3-Studio/issues/70)，感谢 [@yangbiaoliu](https://github.com/yangbiaoliu)）**：
+  - 在换人 AI 看片写词与润色链路中隔离 `bg` 背景参考图角色，避免把背景图误识别为第二人物 `<Subject 2>`。
+- **新增「不限制显存」预算档位（[Issue #71](https://github.com/panxxpan/Tela-H3-Studio/issues/71)，感谢 [@EclosionY](https://github.com/EclosionY)）**：
+  - 在「设置」显存策略中新增「不限制显存（Unlimited）」档位，省略 `--vram-budget` 并跳过自动显存封顶限制。
+- **换人 AI 看片写词偶数缩放与日志透显（[Issue #72](https://github.com/panxxpan/Tela-H3-Studio/issues/72)，感谢 [@kevinegf](https://github.com/kevinegf)）**：
+  - 将看片写词抽帧格尺寸调整为偶数 `352x198` 并附加 `force_divisible_by=2`，同时在抽帧失败时透显 FFmpeg `stderr` 错误日志。
+- **FFmpeg `-filter_complex_script` 规避 Win32 Error 206（[Issue #74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)，感谢 [@mytoop](https://github.com/mytoop)）**：
+  - 将长链 `filter_complex` 滤镜图写入临时脚本文件并通过 `-filter_complex_script` 传入 FFmpeg，避免 Windows 命令行长度溢出报错（Error 206）。
+
+---
+
 ## v0.5.3（2026-12-16）
 
 ### 提示词 `@` 自动补全、全站布局加固与社区 PR/Issue 合入

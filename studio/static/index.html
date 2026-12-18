@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
 <link rel="alternate icon" href="/favicon.ico" />
-<title>Tela Studio v0.5.3</title>
+<title>Tela Studio v0.5.4</title>
 <script data-theme-init>
 (() => {
   try {
@@ -15,10 +15,10 @@
   } catch {}
 })();
 </script>
-<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.3" />
-<link rel="stylesheet" href="/static/css/components.css?v=0.5.3" />
-<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.3" />
-<link rel="stylesheet" href="/static/i18n.css?v=0.5.3" />
+<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.4" />
+<link rel="stylesheet" href="/static/css/components.css?v=0.5.4" />
+<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.4" />
+<link rel="stylesheet" href="/static/i18n.css?v=0.5.4" />
 <script data-compat-init>
 (() => {
   if (typeof Object.hasOwn !== 'function') {
@@ -72,7 +72,7 @@
   }
 })();
 </script>
-<script src="/static/i18n.js?v=0.5.3"></script>
+<script src="/static/i18n.js?v=0.5.4"></script>
 </head>
 <body>
 
@@ -80,9 +80,9 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.3</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.4</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
-    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.3" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
+    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.4" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
     <div class="language-switch" role="group" aria-label="Language / 语言" data-i18n-skip>
       <button type="button" data-language="zh-CN" lang="zh-CN" title="简体中文" aria-pressed="true" onclick="I18n.setLanguage('zh-CN')">简体</button>
       <span aria-hidden="true">|</span>
@@ -109,6 +109,11 @@
       <button class="mode-btn" id="btn-pro" onclick="setMode('pro', true)">专业模式</button>
     </div>
     <button type="button" class="btn" id="btnTaskDrawer" onclick="openTaskDrawer('queue')">任务队列<span class="q-badge idle mono" id="taskDrawerBadge" data-i18n-skip>0</span></button>
+    <button type="button" class="btn btn-canvas-exp" id="btnOpenCanvas" title="打开无限画布（实验性测试模块 · Beta）" onclick="openExperimentalCanvas()">
+      <span data-i18n-skip>∞</span>
+      <span class="canvas-btn-txt">无限画布</span>
+      <span class="exp-pill">实验</span>
+    </button>
     <button type="button" class="btn btn-guide" id="btnPromptGuideTop" title="打开 MiniMax H3 提示词编写参考手册" onclick="openPromptGuideModal()">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
       <span>参考手册</span>
@@ -424,6 +429,13 @@
             <div class="sub">支持 &lt;Picture 1..N&gt; / &lt;Video 1..K&gt; / &lt;Audio 1..N&gt;</div>
           </div>
           <div class="ref-list" id="bVidMultiList"></div>
+          <details class="fold" style="margin-top:8px;">
+            <summary><span>可选：首尾帧锚点（支持搭配 FL2VA 底座）</span></summary>
+            <div class="g2" style="margin-top:8px;">
+              <div class="drop" id="bMultiFirstDrop" onclick="pickFile('vidFirst')"><div style="font-weight:600;">起始首帧图</div><div class="sub">画面起点</div></div>
+              <div class="drop" id="bMultiLastDrop" onclick="pickFile('vidLast')"><div style="font-weight:600;">结束尾帧图</div><div class="sub">画面终点</div></div>
+            </div>
+          </details>
         </div>
         <div id="bv-fl-box" class="g2 hidden">
           <div class="drop" id="bVidFirstDrop" onclick="pickFile('vidFirst')"><div style="font-weight:600;">起始首帧图</div><div class="sub">画面起点</div></div>
@@ -1064,6 +1076,13 @@
               <div style="font-size:12.5px;font-weight:600;">+ 添加参考图(≤9) / 参考视频(≤16) / 参考音频(≤16)</div>
             </div>
             <div class="ref-list" id="pVidMultiList"></div>
+            <details class="fold" style="margin-top:8px;">
+              <summary><span>可选：首尾帧锚点（支持搭配 FL2VA 底座）</span></summary>
+              <div class="g2" style="margin-top:8px;">
+                <div class="drop" id="pMultiFirstDrop" onclick="pickFile('vidFirst')"><div style="font-weight:600;">起始首帧图</div><div class="sub">画面起点</div></div>
+                <div class="drop" id="pMultiLastDrop" onclick="pickFile('vidLast')"><div style="font-weight:600;">结束尾帧图</div><div class="sub">画面终点</div></div>
+              </div>
+            </details>
           </div>
           <div id="pv-fl-box" class="g2 hidden">
             <div class="drop" id="pVidFirstDrop" onclick="pickFile('vidFirst')"><div style="font-weight:600;">起始首帧图</div><div class="sub">--first-frame</div></div>
@@ -1400,6 +1419,7 @@
                 <option value="taylor">taylor</option>
                 <option value="reuse">reuse</option>
                 <option value="reuse+tea">reuse+tea</option>
+                <option value="liteca">liteca (≥10步ODE外推 · v0.5.24+)</option>
               </select>
             </div>
           </div>
@@ -1447,7 +1467,7 @@
             </div>
           </div>
           <div class="field-hint hidden" id="pvSparkHint" style="margin-top:-4px;"></div>
-          <div class="g2">
+          <div class="g3">
             <div>
               <div class="lbl">DnA 参考缓存 (--ref-cache)</div>
               <select id="pvRefCache" onchange="markProCustom();schedulePreview()">
@@ -1461,6 +1481,14 @@
               <select id="pvSparkReblockReuse" onchange="syncSparkReblockReuse('video', this.value)">
                 <option value="on">复用上步块序 (on · 默认)</option>
                 <option value="off">每步重算块序 (off · 少步调优)</option>
+              </select>
+            </div>
+            <div>
+              <div class="lbl">频谱加速 (--spectral)</div>
+              <select id="pvSpectral" onchange="markProCustom();enforceManualFoolproofing();schedulePreview()">
+                <option value="off">关闭</option>
+                <option value="on">开启 · 频域渐进加速 (v0.5.23+)</option>
+                <option value="speed">极速 · 含参考频域压缩 (v0.5.24+)</option>
               </select>
             </div>
           </div>
@@ -1545,6 +1573,14 @@
               </div>
             </div>
             <div id="pvLuBindHint" class="sub" style="margin-top:-2px;"></div>
+            <div id="pvLuStepsRow" class="hidden">
+              <div class="lbl">TaoMate-RefVSR 放大步数 (<code class="mono">:steps=</code>)</div>
+              <select id="pvLuSteps" onchange="syncLatentUpscale('video','steps',this.value)">
+                <option value="0">引擎默认 (2步)</option>
+                <option value="1">1 步 (极速)</option>
+                <option value="2">2 步 (默认精细)</option>
+              </select>
+            </div>
             <div id="pvLuSplitRow" class="g3">
               <div><div class="lbl">一段低分步数 S1 (留空自动)</div><input type="number" class="mono" id="pvLuS1" value="" placeholder="自动" min="0" max="32" oninput="syncLatentUpscale('video','s1',this.value)" /></div>
               <div><div class="lbl">二段高分步数 S2 (留空自动)</div><input type="number" class="mono" id="pvLuS2" value="" placeholder="自动" min="0" max="32" oninput="syncLatentUpscale('video','s2',this.value)" /></div>
@@ -1946,7 +1982,7 @@
               </select>
             </div>
           </div>
-          <div class="g2">
+          <div class="g3">
             <div>
               <div class="lbl">Spark 块序复用 (--spark-reblock-reuse)</div>
               <select id="psSparkReblockReuse" onchange="syncSparkReblockReuse('swap', this.value)">
@@ -1961,6 +1997,14 @@
                 <option value="warmup">warmup (无缝预热 · 降接缝跳变)</option>
                 <option value="pin">pin (锁定历史帧)</option>
                 <option value="average">average (金字塔平均)</option>
+              </select>
+            </div>
+            <div>
+              <div class="lbl">频谱加速 (--spectral)</div>
+              <select id="psSpectral" onchange="enforceManualFoolproofing();schedulePreview()">
+                <option value="off">关闭</option>
+                <option value="on">开启 · 频域渐进加速 (v0.5.23+)</option>
+                <option value="speed">极速 · 含参考频域压缩 (v0.5.24+)</option>
               </select>
             </div>
           </div>
@@ -2095,6 +2139,14 @@
               </div>
             </div>
             <div id="psLuBindHint" class="sub" style="margin-top:-2px;"></div>
+            <div id="psLuStepsRow" class="hidden">
+              <div class="lbl">TaoMate-RefVSR 放大步数 (<code class="mono">:steps=</code>)</div>
+              <select id="psLuSteps" onchange="syncLatentUpscale('swap','steps',this.value)">
+                <option value="0">引擎默认 (2步)</option>
+                <option value="1">1 步 (极速)</option>
+                <option value="2">2 步 (默认精细)</option>
+              </select>
+            </div>
             <div id="psLuSplitRow" class="g3">
               <div><div class="lbl">一段低分步数 S1 (留空自动)</div><input type="number" class="mono" id="psLuS1" value="" placeholder="自动" min="0" max="32" oninput="syncLatentUpscale('swap','s1',this.value)" /></div>
               <div><div class="lbl">二段高分步数 S2 (留空自动)</div><input type="number" class="mono" id="psLuS2" value="" placeholder="自动" min="0" max="32" oninput="syncLatentUpscale('swap','s2',this.value)" /></div>
@@ -2879,7 +2931,7 @@
       <div class="lbl" style="margin-bottom:7px;">
         <span id="galTitle">最近作品（点击回看 / 复用参数）</span>
         <div style="display:flex;gap:5px;align-items:center;">
-          <button type="button" class="btn btn-sm gal-filter-btn" id="galStarFilterBtn" style="padding:2px 8px;" onclick="toggleGalleryStarFilter()">★ 仅看收藏</button>
+          <button type="button" class="btn btn-sm gal-filter-btn" id="galStarFilterBtn" style="padding:2px 8px;" onclick="toggleGalleryStarFilter()"><span>仅看收藏</span></button>
           <button type="button" class="btn btn-sm" style="padding:2px 8px;" onclick="openLastTaskLog()">运行日志</button>
           <button type="button" class="btn btn-sm" style="padding:2px 8px;" onclick="openOutputFolder()">打开输出目录</button>
         </div>
@@ -2955,7 +3007,7 @@
           <span class="sub">只读扫描 ComfyUI 子目录内 MiniMax-H3 文件，不复制、不建硬链接、不改原目录结构</span>
         </div>
         <div style="display:flex;gap:7px;">
-          <input type="text" id="mgrDirInput" placeholder="如 D:\Tela_Models 或 C:\ComfyUI\models" style="flex:1;background:var(--surface);" />
+          <input type="text" id="mgrDirInput" placeholder="如 /home/user/Tela_Models 或 C:\ComfyUI\models" style="flex:1;background:var(--surface);" />
           <button class="btn btn-sm" onclick="browseFolder('mgrDirInput')">浏览</button>
           <button type="button" class="btn btn-sm" onclick="scanModelDirectory()">扫描目录</button>
           <button type="button" class="btn btn-sm btn-blue" onclick="applyComfyDir()">关联目录</button>
@@ -3195,13 +3247,18 @@
             <span class="vtcard-v mono" id="vtCusVal">自填 GB</span>
             <span class="vtcard-s">精准微调上限</span>
           </button>
+          <button type="button" class="vtcard" data-mode="unlimited" onclick="selectVramBudgetMode('unlimited')">
+            <span class="vtcard-t">不限制</span>
+            <span class="vtcard-v mono" id="vtUnlVal">原生直管</span>
+            <span class="vtcard-s">容器/独享满驻留</span>
+          </button>
         </div>
         <div class="hidden" id="cfgVramCustomRow" style="display:flex;align-items:center;gap:8px;padding-top:2px;">
           <span style="font-size:12px;color:var(--ink-2);white-space:nowrap;">手动预算 (GB)：</span>
           <input type="number" class="mono" id="cfgVramCustomGb" min="3.0" max="96.0" step="0.5" placeholder="例如 22" style="width:110px;background:var(--surface);" oninput="updateCustomVramBadge()" />
           <span class="sub mono" id="cfgVramCustomRange">范围：3.0 ~ 30.5 GB</span>
         </div>
-        <div class="sub" style="line-height:1.45;">安全线不是简单按固定百分比，而是按「物理总显存 − Windows 桌面占用 − 安全缓冲」算出；可随时切换档位或自填数值，视频 / 换人 / 生图全局生效。</div>
+        <div class="sub" style="line-height:1.45;">安全线不是简单按固定百分比，而是按「物理总显存 − 系统/桌面占用 − 安全缓冲」算出；可随时切换档位或自填数值，视频 / 换人 / 生图全局生效。</div>
       </div>
       <div class="cfg-section" style="margin:0;">
         <div class="lbl" style="margin:0;">
@@ -3260,6 +3317,32 @@
             <option value="off">off (关闭实时预览 HUD)</option>
           </select>
           <div class="sub" style="margin-top:4px;line-height:1.45;">v0.5.22+ 支持 TAEH3 神经网络实时预览；选择 auto 时本中台会先检测本地是否已安装 TAEH3 权重，未安装自动走线性预览避免国内联网卡顿。</div>
+        </div>
+        <div class="g2" style="align-items:start;">
+          <div>
+            <div class="lbl" title="--video-codec"><span>视频编码器 (<code class="mono">--video-codec</code>)</span></div>
+            <select id="cfgVideoCodec" style="height:37px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              <option value="libx264">libx264（默认逐位无损）</option>
+              <option value="auto">auto（自动优先 NVENC，失败回退）</option>
+              <option value="h264_nvenc">h264_nvenc（NVIDIA 硬件加速 · v0.5.24+）</option>
+            </select>
+          </div>
+          <div>
+            <div class="lbl" title="--video-preset"><span>编码速度预设 (<code class="mono">--video-preset</code>)</span></div>
+            <select id="cfgVideoPreset" style="height:37px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              <option value="">引擎默认（NVENC 自动 p4）</option>
+              <option value="p1">p1</option>
+              <option value="p2">p2</option>
+              <option value="p3">p3</option>
+              <option value="p4">p4</option>
+              <option value="p5">p5</option>
+              <option value="p6">p6</option>
+              <option value="p7">p7</option>
+              <option value="fast">fast</option>
+              <option value="medium">medium</option>
+              <option value="slow">slow</option>
+            </select>
+          </div>
         </div>
       </div>
       <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
@@ -3379,14 +3462,14 @@
       <!-- Tab 5: About Tela Studio -->
       <div class="cfg-pane hidden" id="cfgPane-about">
         <div class="official-profile-card">
-          <img src="/static/assets/author_avatar.png?v=0.5.3" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.4" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
           <div class="official-profile-main">
             <div class="official-profile-head">
               <strong class="mono official-author-name" id="aboutAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
               <span class="badge b-blue">原作者 · 永久免费开源</span>
             </div>
             <div class="about-ver-row">
-              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.3 · Best Engine: tela v0.5.22</span>
+              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.4 · Best Engine: tela v0.5.24</span>
               <span class="badge b-green" id="aboutIntegrityBadge">✓ 校验通过</span>
             </div>
             <div class="official-social-links">
@@ -3555,7 +3638,7 @@
           <button type="button" class="btn btn-sm" id="btnCheckUpdate" onclick="checkStudioUpdate(true)">立即检查</button>
         </div>
         <div class="upd-ver-row">
-          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.3</code></span>
+          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.4</code></span>
           <span>最新版本 <code class="mono" id="updLatVer" data-i18n-skip>--</code></span>
           <span class="sub mono" id="updCheckTime"></span>
         </div>
@@ -3583,10 +3666,10 @@
         </div>
         <div class="upd-ver-row">
           <span>当前本机引擎 <code class="mono" id="updTelaLocal">--</code></span>
-          <span>最佳兼容版本 <code class="mono" id="updTelaBest" data-i18n-skip>v0.5.22</code></span>
+          <span>最佳兼容版本 <code class="mono" id="updTelaBest" data-i18n-skip>v0.5.24</code></span>
           <span>完整功能最低要求 <code class="mono" id="updTelaMin" data-i18n-skip>v0.5.1</code></span>
         </div>
-        <div style="font-size:12.5px;line-height:1.5;color:var(--ink-2);" id="updTelaSummary">正在核对本机 bin/tela.exe 与最佳兼容版本...</div>
+        <div style="font-size:12.5px;line-height:1.5;color:var(--ink-2);" id="updTelaSummary">正在核对本机 Tela 引擎与最佳兼容版本...</div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;">
           <a class="btn btn-sm" id="updTelaLink" href="https://github.com/sfumato-ai/tela/releases" target="_blank" rel="noopener">前往 Tela 官方 Releases ↗</a>
           <button type="button" class="btn btn-sm" onclick="closeModal('updateModal');openModal('modelsModal')">打开模型管家</button>
@@ -3879,7 +3962,7 @@
     </div>
     <div class="modal-b" style="gap:12px;">
       <div class="official-profile-card">
-        <img src="/static/assets/author_avatar.png?v=0.5.3" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
+        <img src="/static/assets/author_avatar.png?v=0.5.4" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
         <div class="official-profile-main">
           <div class="official-profile-head">
             <strong class="mono official-author-name" id="officialAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
@@ -3948,7 +4031,7 @@
 
       <div class="alarm-refund-card">
         <div class="alarm-author-row">
-          <img src="/static/assets/author_avatar.png?v=0.5.3" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.4" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
           <div class="alarm-author-meta">
             <div>本软件 Tela Studio 由原作者 <strong class="mono" data-i18n-skip>Shawll (panxxpan)</strong> 永久免费开源发布</div>
             <div class="official-social-links">
@@ -4029,6 +4112,6 @@
   }
 }
 </script>
-<script type="module" src="/static/js/main.js?v=0.5.3"></script>
+<script type="module" src="/static/js/main.js?v=0.5.4"></script>
 </body>
 </html>

@@ -52,7 +52,7 @@ function _pqSetVal(id, v) {
 export async function loadStatus() {
   try {
     appStatus = await callApiJson('/api/status');
-    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.5.3');
+    document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.5.4');
     const wasBooted = !!window._booted;
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !wasBooted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
@@ -281,6 +281,8 @@ export function applyRecipe(id, opts = {}) {
   _pqSetVal('pvWarm', p.spark_warmup ?? '');
   _pqSetVal('pvMinRows', p.spark_min_rows ?? '');
   _pqSetVal('pvStepCache', p.step_cache || 'off');
+  _pqSetVal('pvSpectral', p.spectral || 'off');
+  state.video.spectral = p.spectral || 'off';
   const wm = p.window_mode || 'auto';
   _pqSetVal('pvWinMode', wm);
   document.getElementById('pvWinManualRow').classList.toggle('hidden', wm !== 'manual');
@@ -350,6 +352,7 @@ export async function saveCurrentAsRecipe() {
     spark_warmup: document.getElementById('pvWarm').value ? Number(document.getElementById('pvWarm').value) : null,
     spark_min_rows: document.getElementById('pvMinRows').value ? Number(document.getElementById('pvMinRows').value) : null,
     step_cache: document.getElementById('pvStepCache').value,
+    spectral: document.getElementById('pvSpectral')?.value || state.video.spectral || 'off',
     window_mode: document.getElementById('pvWinMode').value,
     guidance: document.getElementById('pvGuidance')?.value?.trim() || '',
     slg: document.getElementById('pvSlg')?.value?.trim() || '',
@@ -462,6 +465,7 @@ function _pqSharedLatentUpscaleFields(st) {
     latent_upscaler_denoise: numOr(st.latentUpscalerDenoise, 0.45),
     latent_upscaler_scale: Number(st.latentUpscalerScale) || 2,
     latent_upscaler_size: st.latentUpscalerSize || '',
+    latent_upscaler_steps: [1, 2].includes(Number(st.latentUpscalerSteps)) ? Number(st.latentUpscalerSteps) : 0,
   };
 }
 
@@ -491,6 +495,7 @@ function _pqBuildSwapPayload(forSubmit = false) {
     ref_tokens: (!isRemake && isPro) ? document.getElementById('psRefTokens').value : 'full',
     use_codecopsd: !isRemake && isPro && document.getElementById('psRefTokens').value === 'codec',
     ref_cache: isPro ? (document.getElementById('psRefCache')?.value || 'off') : 'off',
+    spectral: isPro ? (document.getElementById('psSpectral')?.value || state.swap.spectral || 'off') : 'off',
     pins: isRemake ? (state.swap.pins || '') : '',
     keyframe_until: isRemake ? (state.swap.keyframeUntil ?? 0.9) : 0.9,
     ref_mask: isPro ? state.swap.maskPath : '',
@@ -635,8 +640,8 @@ function _pqBuildVideoPayload(forSubmit = false) {
     ref_items: vsub === 'multiref'
       ? state.video.multiItems.map(x => _formatRefWithModifiers(x))
       : (vsub === 'shots' ? (state.video.shotsRefs || []).map(x => _formatRefWithModifiers(x)) : []),
-    first_frame: (vsub === 'fl2va' || isShotsFrames) ? state.video.firstPath : '',
-    last_frame: (vsub === 'fl2va' || isShotsFrames) ? state.video.lastPath : '',
+    first_frame: (vsub === 'fl2va' || vsub === 'multiref' || isShotsFrames) ? (state.video.firstPath || '') : '',
+    last_frame: (vsub === 'fl2va' || vsub === 'multiref' || isShotsFrames) ? (state.video.lastPath || '') : '',
     audio_file: state.video.audioMode === 'custom_file' ? state.video.audioPath : '',
     canvas_path: vsub === 'inpaint' ? state.video.canvasPath : '',
     mask_path: vsub === 'inpaint' ? state.video.maskPath : '',
@@ -671,6 +676,7 @@ function _pqBuildVideoPayload(forSubmit = false) {
     spark_warmup: carrySampling && document.getElementById('pvWarm').value ? Number(document.getElementById('pvWarm').value) : null,
     spark_min_rows: carrySampling && document.getElementById('pvMinRows').value ? Number(document.getElementById('pvMinRows').value) : null,
     step_cache: carrySampling ? document.getElementById('pvStepCache').value : 'off',
+    spectral: carrySampling ? (document.getElementById('pvSpectral')?.value || state.video.spectral || 'off') : 'off',
     window_mode: isPro ? document.getElementById('pvWinMode').value : (dwdVal ? 'off' : 'auto'),
     window_frames: isPro ? Math.round(numOr(document.getElementById('pvWinF').value, 141)) : 141,
     window_overlap: isPro ? Math.round(numOr(document.getElementById('pvWinO').value, 39)) : 39,
@@ -693,6 +699,10 @@ function _pqBuildVideoPayload(forSubmit = false) {
     extra_args: isPro ? document.getElementById('pvExtra').value : '',
     expert_override: isPro && expertOverride
   };
+}
+
+export function buildVideoPayload(forSubmit = false) {
+  return _pqBuildVideoPayload(forSubmit);
 }
 
 function _pqBuildImagePayload() {
@@ -751,7 +761,7 @@ function _pqValidateUpscale() {
 function _pqValidateVideo() {
   const vsub = state.video.submode || 'standard';
   if (vsub === 'fl2va' && !state.video.firstPath && !state.video.lastPath) return '首尾帧模式请至少上传起始首帧或结束尾帧图';
-  if (vsub === 'multiref' && !(state.video.multiItems || []).length && !(state.video.refmods || []).length) return '多参合拍模式请先添加至少 1 个参考素材或 RefMod';
+  if (vsub === 'multiref' && !(state.video.multiItems || []).length && !(state.video.refmods || []).length && !state.video.firstPath && !state.video.lastPath) return '多参合拍模式请先添加至少 1 个参考素材、RefMod 或首尾帧';
   if (vsub === 'inpaint') {
     if (!state.video.canvasPath) return '局部重绘模式请先上传原视频底板 (--canvas)';
     if (state.video.facefix && !state.video.maskPath) return '开启局部精修 (--facefix) 请同时上传黑白遮罩 (--mask)';
@@ -890,6 +900,7 @@ function _pqPatchLatentUpscaler(kind, px, patch) {
   if (patch.latent_upscaler_denoise != null) { _pqSetVal(px + 'LuDenoise', patch.latent_upscaler_denoise); syncLatentUpscale(kind, 'denoise', patch.latent_upscaler_denoise); }
   if (patch.latent_upscaler_size != null) { _pqSetVal(px + 'LuSize', patch.latent_upscaler_size); syncLatentUpscale(kind, 'size', patch.latent_upscaler_size); }
   if (patch.latent_upscaler_scale != null) { _pqSetVal(px + 'LuScaleSel', String(patch.latent_upscaler_scale)); syncLatentUpscale(kind, 'scaleSel', patch.latent_upscaler_scale); }
+  if (patch.latent_upscaler_steps != null) { _pqSetVal(px + 'LuSteps', String(patch.latent_upscaler_steps)); syncLatentUpscale(kind, 'steps', patch.latent_upscaler_steps); }
 }
 
 function _pqPatchV0521Fields(px, patch) {
@@ -937,8 +948,9 @@ export async function applyFixPatch(patch) {
     if (patch.lora != null) syncVidField('lora', patch.lora, { skipAlign: true });
     [
       ['sampler', 'pvSampler'], ['steps', 'pvSteps'], ['knots', 'pvKnots'],
-      ['shift', 'pvShift'], ['step_cache', 'pvStepCache'], ['spark_mode', 'pvSpark'],
+      ['shift', 'pvShift'], ['step_cache', 'pvStepCache'], ['spectral', 'pvSpectral'], ['spark_mode', 'pvSpark'],
     ].forEach(([k, id]) => { if (patch[k] != null) { _pqSetVal(id, patch[k]); state.video.proCustomized = true; } });
+    if (patch.spectral != null) state.video.spectral = String(patch.spectral);
     if (patch.cfg != null) {
       _pqSetVal('pvCfg', patch.cfg);
       document.getElementById('pvNegWrap').classList.toggle('hidden', Number(patch.cfg) <= 1);
@@ -1014,8 +1026,9 @@ export async function applyFixPatch(patch) {
     [
       ['lora_mode', 'psLoraMode'], ['lora2', 'psLora2'], ['ref_tokens', 'psRefTokens'],
       ['steps', 'psSteps'], ['cfg', 'psCfg'], ['sampler', 'psSampler'], ['knots', 'psKnots'],
-      ['shift', 'psShift'], ['step_cache', 'psStepCache'], ['spark_mode', 'psSpark'],
+      ['shift', 'psShift'], ['step_cache', 'psStepCache'], ['spectral', 'psSpectral'], ['spark_mode', 'psSpark'],
     ].forEach(([k, id]) => { if (patch[k] != null) _pqSetVal(id, patch[k]); });
+    if (patch.spectral != null) state.swap.spectral = String(patch.spectral);
     if ('spark_tau' in patch) _pqSetVal('psTau', patch.spark_tau ?? '');
     if ('spark_warmup' in patch) _pqSetVal('psWarm', patch.spark_warmup ?? '');
     if ('spark_min_rows' in patch) _pqSetVal('psMinRows', patch.spark_min_rows ?? '');
@@ -1660,6 +1673,6 @@ registerActions({
   debouncedLoadHistory, loadHistoryList, toggleHistorySelectAll, toggleHistorySelectOne,
   _historyParamsTableHtml, renderHistoryPane, rerunHistoryTask, handoffHistoryToUpscale,
   prefillFromHistory, deleteHistoryTask, deleteSelectedHistory, clearAllHistory,
-  buildSwapPayload,
+  buildSwapPayload, buildVideoPayload,
 });
 Object.assign(globalThis, { FRONTEND_TASK_REGISTRY });

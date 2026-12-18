@@ -24,9 +24,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
 
-STUDIO_VERSION = "0.5.3"
+STUDIO_VERSION = "0.5.4"
 RECOMMENDED_TELA_VERSION = "0.5.1"
-BEST_TELA_VERSION = "0.5.22"
+BEST_TELA_VERSION = "0.5.24"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
 
 from studio.i18n import message, request_language
@@ -68,6 +68,7 @@ from studio.core.config_store import (
     _SESSION_PROMPTS_LOCK, _VALID_PROMPT_KINDS, _atomic_write_json, _fallback_model_roots,
     _norm_model_dir_key, _normalize_extra_models_dirs, _normalize_gpu_limit,
     _normalize_model_download_source, _normalize_ram_budget_mode, _normalize_text_quant,
+    _normalize_video_codec, _normalize_video_preset,
     _normalize_vram_budget_mode, _normalize_vram_policy, _prompt_short_title,
     _resolve_comfy_models_dir, _safe_float, _safe_int, _tela_runtime_env, delete_session_prompt,
 )
@@ -145,6 +146,7 @@ async def _static_no_cache_middleware(request: Request, call_next):
 app.include_router(workspace_router)
 app.include_router(generation_router)
 app.include_router(system_ops_router)
+app.include_router(canvas_router)
 
 
 # ==============================================================================

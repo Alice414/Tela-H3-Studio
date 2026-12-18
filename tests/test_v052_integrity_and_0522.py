@@ -191,7 +191,9 @@ class LicenseAndIntegrityGuardTests(unittest.TestCase):
         self.assertIn("studio/STUDIO_LICENSE.txt", integrity_guard.PROTECTED_RELATIVE_PATHS)
         self.assertIn("studio/core/integrity_guard.py", integrity_guard.PROTECTED_RELATIVE_PATHS)
         self.assertIn("studio/static/assets/author_avatar.png", integrity_guard.PROTECTED_RELATIVE_PATHS)
-        self.assertEqual(len(integrity_guard.PROTECTED_RELATIVE_PATHS), 9)
+        self.assertIn("启动Tela创作中台.sh", integrity_guard.PROTECTED_RELATIVE_PATHS)
+        self.assertIn("studio/bootstrap.sh", integrity_guard.PROTECTED_RELATIVE_PATHS)
+        self.assertEqual(len(integrity_guard.PROTECTED_RELATIVE_PATHS), 11)
         self.assertNotIn(".png", integrity_guard.TEXT_HASH_EXTENSIONS)
         self.assertEqual(integrity_guard.OFFICIAL_AUTHOR_INFO["avatar_url"], "/static/assets/author_avatar.png")
         self.assertEqual(integrity_guard.OFFICIAL_AUTHOR_INFO["bilibili_url"], "https://space.bilibili.com/89585027")
@@ -335,7 +337,7 @@ class LicenseAndIntegrityGuardTests(unittest.TestCase):
     def test_status_endpoints_403_task_gate_and_worker_abort(self):
         client = TestClient(studio_app.app)
         st = client.get("/api/status").json()
-        self.assertEqual(st["version"], "0.5.3")
+        self.assertEqual(st["version"], "0.5.4")
         self.assertEqual(st["boot_id"], integrity_guard.BOOT_ID)
         self.assertEqual(st["official_notice"]["repo"], "panxxpan/Tela-H3-Studio")
         self.assertIn("sponsor_qr_url", st)
@@ -448,8 +450,8 @@ class LicenseAndIntegrityGuardTests(unittest.TestCase):
 
 class Tela0522EngineAdaptationTests(unittest.TestCase):
     def test_v0522_capabilities_and_cli_probe(self):
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.3")
-        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.22")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.4")
+        self.assertEqual(studio_app.BEST_TELA_VERSION, "0.5.24")
 
         caps_21 = studio_app.compute_tela_capabilities("0.5.21", probe_cli=False)
         caps_22 = studio_app.compute_tela_capabilities("0.5.22", probe_cli=False)

@@ -527,7 +527,7 @@ export function setVidSubmode(sub) {
   updateVidRefmodVisibility();
   if (sub === 'shots') setShotsMode(state.video.shotsMode || 'frames', { silent: true });
   if (!expertOverride) {
-    const wantRefCkpt = sub === 'multiref' || sub === 'inpaint' || (sub === 'shots' && state.video.shotsMode === 'refmod');
+    const wantRefCkpt = sub === 'inpaint' || (sub === 'shots' && state.video.shotsMode === 'refmod');
     const wantFlCkpt = sub === 'fl2va' || (sub === 'shots' && state.video.shotsMode !== 'refmod');
     const ckptEl = document.getElementById('pvCkpt');
     const ckptVal = ckptEl?.value || 'auto';
@@ -818,6 +818,7 @@ export function onStepCacheChange() {
     }
   }
   markProCustom();
+  invokeAction('syncStepCacheKnobVisibility');
   enforceManualFoolproofing();
   invokeAction('schedulePreview');
 }
@@ -864,7 +865,7 @@ export function enforceManualFoolproofing() {
   }
 
   // 2. pvStepCache & 3. pvWinMode
-  _vsGateSelect(document.getElementById('pvStepCache'), 'off', v => !expertOverride && isShortDistill && v !== 'off');
+  _vsGateSelect(document.getElementById('pvStepCache'), 'off', v => (v === 'liteca' && caps.step_cache_liteca === false) || (!expertOverride && isShortDistill && v !== 'off'));
   _vsGateSelect(document.getElementById('pvWinMode'), undefined, v => !expertOverride && v === 'manual' && (hasDwd || cfgVal > 1.0));
 
   // 4. pvCfg & 5. pvKnots hints
@@ -897,7 +898,7 @@ export function enforceManualFoolproofing() {
   if (psRt) {
     _vsGateSelect(psRt, 'full', v => !expertOverride && ((psWm === 'manual' && v !== 'full') || (noCodecGazer && v === 'codec')));
     if (psWm === 'manual') setFieldHint('psRefTokHint', '手动分窗下仅支持 full（引擎互斥）', 'warn');
-    else if (noCodecGazer) setFieldHint('psRefTokHint', 'Windows 版未内置 CodecOPSD 分析器，请用右侧 DnA 参考缓存', '');
+    else if (noCodecGazer) setFieldHint('psRefTokHint', '当前引擎未内置 CodecOPSD 分析器（升级 tela v0.5.24+ 即可解锁），建议先用右侧 DnA 参考缓存', '');
     else if (lastPreviewPlan?.effective?.use_window && task === 'swap' && psRt.value !== 'full') setFieldHint('psRefTokHint', '当前长片已自动滑窗，执行时自动回退 full', 'warn');
     else setFieldHint('psRefTokHint', '');
   }
@@ -905,11 +906,11 @@ export function enforceManualFoolproofing() {
 
 const _VS_HIGHLIGHT_IDS = [
   'pvCkpt', 'pvDitQuant', 'pvAttnQuant', 'pvLora', 'pvLoraMode', 'pvDwd', 'pvVaeDec', 'pvRefCache',
-  'pvSampler', 'pvSteps', 'pvKnots', 'pvShift', 'pvCfg', 'pvStepCache', 'pvSpark', 'pvSparkReblockReuse', 'pvWarm', 'pvWinMode', 'pvExtra', 'pVidPrompt', 'pVidMp',
-  'pvControlnet', 'pvCtrlMediaBtn', 'pvLuSeg', 'pvLatentUpscaler', 'pvLuMode', 'pvLuS1', 'pvLuS2', 'pvLuSize', 'pvLuDenoise', 'pvDialFold', 'bVidLatentUpscaler',
+  'pvSampler', 'pvSteps', 'pvKnots', 'pvShift', 'pvCfg', 'pvStepCache', 'pvSpectral', 'pvSpark', 'pvSparkReblockReuse', 'pvWarm', 'pvWinMode', 'pvExtra', 'pVidPrompt', 'pVidMp',
+  'pvControlnet', 'pvCtrlMediaBtn', 'pvLuSeg', 'pvLatentUpscaler', 'pvLuSteps', 'pvLuMode', 'pvLuS1', 'pvLuS2', 'pvLuSize', 'pvLuDenoise', 'pvDialFold', 'bVidLatentUpscaler',
   'pvGuidance', 'pvSlg', 'pvRefinerRes', 'pvMetaMode', 'bvExtSoft', 'pvExtSoft', 'bVidAudio', 'pVidAudio',
-  'psCkpt', 'psDitQuant', 'psAttnQuant', 'psLora', 'psRefTokens', 'psRefCache', 'psVaeDec', 'psPins', 'bSwapPins', 'psKeyframeUntil', 'psWinMode', 'psSparkReblockReuse', 'psExtra', 'pSwapMp',
-  'psControlnet', 'psCtrlMediaBtn', 'psLuSeg', 'psLatentUpscaler', 'psLuMode', 'psLuS1', 'psLuS2', 'psLuSize', 'psLuDenoise', 'psDialFold', 'bSwapLatentUpscaler',
+  'psCkpt', 'psDitQuant', 'psAttnQuant', 'psLora', 'psRefTokens', 'psRefCache', 'psSpectral', 'psVaeDec', 'psPins', 'bSwapPins', 'psKeyframeUntil', 'psWinMode', 'psSparkReblockReuse', 'psExtra', 'pSwapMp',
+  'psControlnet', 'psCtrlMediaBtn', 'psLuSeg', 'psLatentUpscaler', 'psLuSteps', 'psLuMode', 'psLuS1', 'psLuS2', 'psLuSize', 'psLuDenoise', 'psDialFold', 'bSwapLatentUpscaler',
   'psGuidance', 'psSlg', 'psRefinerRes', 'psMetaMode',
   'piCkpt', 'piLora', 'piExtra', 'piDialFold', 'piGuidance', 'piSlg', 'piRefinerRes', 'piMetaMode'
 ];
@@ -939,7 +940,10 @@ const _VS_CONFLICT_PATTERNS = [
   [['multistep_window_blend'], ['pvSampler', 'pvWinBlend', 'psWinBlend']],
   [['invalid_knots'], ['pvKnots']],
   [['cfg'], ['pvCfg', 'pvWinMode']],
-  [['teacache'], ['pvStepCache']],
+  [['teacache', 'liteca', 'step_cache'], ['pvStepCache']],
+  [['spectral'], ['pvSpectral', 'psSpectral']],
+  [['taomate_requires'], ['pvLatentUpscaler', 'psLatentUpscaler', 'bVidLatentUpscaler', 'bSwapLatentUpscaler']],
+  [['taomate_adapter'], ['pvLora', 'psLora', 'pvLatentUpscaler', 'psLatentUpscaler']],
   [['window_dwd', 'dwd_ignores_prompt'], ['pvWinMode', 'pvDwd']],
   [['window_without_prompt', 'window_beat_count', 'single_pass_with_prompt'], ['pvWinMode', 'pVidPrompt']],
   [['window_reftokens', 'codecopsd'], ['psRefTokens', 'psWinMode']],
@@ -1162,13 +1166,13 @@ export function onBeginnerRecipeChange(rid) {
 
 export function resetVideoToAuto() {
   activeRecipeId = '';
-  state.video.proCustomized = false;
+  state.video.proCustomized = false; state.video.spectral = 'off';
   [
     ['pvCkpt', 'auto'], ['pvDitQuant', 'auto'], ['pvAttnQuant', 'auto'], ['pvVaeDec', 'int8'],
     ['pvRefCache', 'off'], ['pvLoraMode', 'auto'], ['pvLora2', ''], ['pvDwd', ''],
     ['pvSampler', 'auto'], ['pvSteps', 0], ['pvShift', ''], ['pvCfg', 1.0], ['pvKnots', ''],
     ['pvScheduler', ''], ['pvSpark', 'auto'], ['pvTau', ''], ['pvWarm', ''], ['pvMinRows', ''],
-    ['pvStepCache', 'off'], ['pvWinMode', 'auto'], ['pvExtra', ''],
+    ['pvStepCache', 'off'], ['pvSpectral', 'off'], ['pvWinMode', 'auto'], ['pvExtra', ''],
     ['pvGuidance', ''], ['pvSlg', ''], ['pvRefinerRes', 'auto'], ['pvMetaMode', 'embed'],
   ].forEach(([id, v]) => _vsSetElVal(id, v));
   state.video.extraLoras = [];
@@ -1230,8 +1234,8 @@ export function renderVidDrops() {
       : `<div style="font-weight:600;">${emptyTitle}</div><div class="sub">${emptySub}</div>`;
     ids.forEach(id => { const el = document.getElementById(id); if (el) { el.innerHTML = html; el.classList.toggle('filled', !!url); } });
   };
-  renderFrameSlot(['bVidFirstDrop', 'pVidFirstDrop'], state.video.firstUrl, state.video.firstThumbUrl, state.video.firstName, state.video.firstMeta, 'first', '首帧', '起始首帧图', '画面起点');
-  renderFrameSlot(['bVidLastDrop', 'pVidLastDrop'], state.video.lastUrl, state.video.lastThumbUrl, state.video.lastName, state.video.lastMeta, 'last', '尾帧', '结束尾帧图', '画面终点');
+  renderFrameSlot(['bVidFirstDrop', 'pVidFirstDrop', 'bMultiFirstDrop', 'pMultiFirstDrop'], state.video.firstUrl, state.video.firstThumbUrl, state.video.firstName, state.video.firstMeta, 'first', '首帧', '起始首帧图', '画面起点');
+  renderFrameSlot(['bVidLastDrop', 'pVidLastDrop', 'bMultiLastDrop', 'pMultiLastDrop'], state.video.lastUrl, state.video.lastThumbUrl, state.video.lastName, state.video.lastMeta, 'last', '尾帧', '结束尾帧图', '画面终点');
   renderFrameSlot(['bShotFirstDrop', 'pShotFirstDrop'], state.video.firstUrl, state.video.firstThumbUrl, state.video.firstName, state.video.firstMeta, 'first', '首帧', '开场起步首帧', '可选 · 默认接力起点');
   renderFrameSlot(['bShotLastDrop', 'pShotLastDrop'], state.video.lastUrl, state.video.lastThumbUrl, state.video.lastName, state.video.lastMeta, 'last', '尾帧', '最终收尾尾帧', '可选 · 末镜收尾图');
   const renderClipSlot = (ids, url, thumbUrl, path, name, meta, target, clearFn, emptyTitle, emptySub) => {

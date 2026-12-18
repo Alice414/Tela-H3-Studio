@@ -3,6 +3,11 @@
 
 from __future__ import annotations
 
+from studio.routes.canvas_routes import (
+    choose_export_location,
+    export_assets,
+    router as canvas_router,
+)
 from studio.routes.generation_routes import (
     api_ai_write_prompt,
     api_analyze_media,
@@ -164,6 +169,9 @@ __all__ = [
     "api_upload_file",
     "api_upscale_source",
     "api_video_detect_cuts",
+    "canvas_router",
+    "choose_export_location",
+    "export_assets",
     "favicon_ico",
     "generation_router",
     "index_page",

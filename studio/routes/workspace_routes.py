@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import shutil
 import subprocess
 import time
 from typing import Any
@@ -352,9 +353,18 @@ def api_gallery_delete(req: DeleteGalleryReq) -> dict[str, Any]:
 def api_open_folder() -> dict[str, Any]:
     os_mod = app_attr("os", os)
     sub_mod = app_attr("subprocess", subprocess)
+    shutil_mod = app_attr("shutil", shutil)
     out_dir = Path(app_attr("OUTPUT_DIR", OUTPUT_DIR))
+    out_dir.mkdir(parents=True, exist_ok=True)
     if os_mod.name == "nt":
         sub_mod.Popen(["explorer", str(out_dir)])
+    else:
+        opener = shutil_mod.which("xdg-open") or shutil_mod.which("open")
+        if opener:
+            try:
+                sub_mod.Popen([opener, str(out_dir)], start_new_session=True)
+            except Exception:
+                pass
     return {"ok": True, "path": str(out_dir)}
 
 

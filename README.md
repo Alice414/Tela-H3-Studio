@@ -1,8 +1,8 @@
-# Tela Studio v0.5.3
+# Tela Studio v0.5.4
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.5.3](https://img.shields.io/badge/Release-v0.5.3-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.5.22 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.22%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.5.4](https://img.shields.io/badge/Release-v0.5.4-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Engine: tela v0.5.24 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.24%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
@@ -10,7 +10,7 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ![Tela Studio v0.4.3 Main Interface](./docs/screenshots/tela-studio-main.png)
 
-> This repository contains only the interface layer (`studio/`, `启动Tela创作中台.bat`, localization assets, and tools). The `tela` engine, CUDA runtime libraries, and model weights are not bundled. This project is independent and not affiliated with Sfumato AI.
+> This repository contains only the interface layer (`studio/`, `启动Tela创作中台.bat`, `启动Tela创作中台.sh`, localization assets, and tools). The `tela` engine, CUDA runtime libraries, and model weights are not bundled. This project is independent and not affiliated with Sfumato AI.
 
 ---
 
@@ -23,7 +23,20 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.5.3
+## What's New in v0.5.4
+
+- **`sfumato-ai/tela v0.5.23–0.5.24` Engine Adaptation (`BEST_TELA_VERSION = "0.5.24"`)**:
+  - Added **Spectral** trajectory caching (`--spectral off|on|speed`), **LiteCa** step caching (`--step-cache liteca`), dynamic Windows built-in `codec_gazer` unlock via `tela doctor --json`, native **TaoMate-RefVSR** 2K latent upscaling (plus companion RefVSR Adapter LoRA & 1–2 upscale steps), and optional NVENC hardware video encoding (`--video-codec` / `--video-preset`).
+- **Linux Support (Public Beta) ([PR #9](https://github.com/panxxpan/Tela-H3-Studio/pull/9), thanks [@helloHub1212](https://github.com/helloHub1212))**:
+  - Added `启动Tela创作中台.sh` and `studio/bootstrap.sh`, multi-layout Linux `tela` discovery (`bin/tela`, `tela-linux-x86_64-*`, `PATH`, and `TELA_ROOT` / `TELA_EXE` overrides) with automatic `LD_LIBRARY_PATH` wiring, `/proc/meminfo` memory detection, `zenity`/`kdialog`/`yad` native pickers, `xdg-open` folder opening, and a single unified Windows + Linux release zip.
+- **Experimental Infinite Canvas (Beta) ([PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69), thanks [@Alice414](https://github.com/Alice414))**:
+  - Added a lazy-loaded isolated `∞ 无限画布 [实验]` (`∞ Infinite Canvas [Beta]`) entry in the top-right bar with a Beta notice banner and a security-hardened media-only asset export route. See the [Infinite Canvas guide](./docs/infinite-canvas.md).
+- **Main Stage & Gallery Polish ([PR #73](https://github.com/panxxpan/Tela-H3-Studio/pull/73), thanks [@pokedo0](https://github.com/pokedo0))**:
+  - Added a collapsible top prompt on the stage with persistent state, a 2-tier compact stage parameter grid with `<wbr>` wrapping, and a `19x19` circular SVG gallery star button & count badge.
+- **Community Fixes & Enhancements**:
+  - Multi-Reference FL2VA base + optional first/last frame anchors ([Issue #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66), thanks [@Weller2018](https://github.com/Weller2018)), Swap background reference anti-`<Subject 2>` isolation ([Issue #70](https://github.com/panxxpan/Tela-H3-Studio/issues/70), thanks [@yangbiaoliu](https://github.com/yangbiaoliu)), Unlimited VRAM budget tier ([Issue #71](https://github.com/panxxpan/Tela-H3-Studio/issues/71), thanks [@EclosionY](https://github.com/EclosionY)), Swap AI watch-prompt even `352x198` + `force_divisible_by=2` + stderr logging ([Issue #72](https://github.com/panxxpan/Tela-H3-Studio/issues/72), thanks [@kevinegf](https://github.com/kevinegf)), and `-filter_complex_script` avoiding Win32 Error 206 ([Issue #74](https://github.com/panxxpan/Tela-H3-Studio/issues/74), thanks [@mytoop](https://github.com/mytoop)).
+
+### Earlier in v0.5.3
 
 - **Prompt `@` Autocomplete Overhaul & Lightbox Layering**:
   - Fixed active-focus `<Picture N>` insertion failures, elevated `.ref-pop` (`z-index: 115`) and lightbox (`z-index: 125`) stacking, added `@` completion to the Expand Prompt modal and Storyboard shot cards, and added full-width `＠` trigger support plus `inpaint` / `extend` / `dub` / Swap context labels.
@@ -71,30 +84,37 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 
 ## Requirements
 
-- **OS & GPU**: Windows 10 or 11 with an NVIDIA GPU (6 GB VRAM minimum). Prebuilt `tela` binaries target `sm_86`, `sm_89`, and `sm_120` (RTX 30, 40, and 50 series). Multi-GPU systems (e.g., RTX 40 + RTX 50) are supported via the built-in `--device` selector.
+- **OS & GPU**: Windows 10 or 11, or Linux x86_64 (Public Beta), with an NVIDIA GPU (6 GB VRAM minimum). Prebuilt `tela` binaries target `sm_86`, `sm_89`, and `sm_120` (RTX 30, 40, and 50 series). Multi-GPU systems (e.g., RTX 40 + RTX 50) are supported via the built-in `--device` selector.
 - **Driver**: NVIDIA driver supporting CUDA 12.8+ (`572+` recommended on Windows).
 - **Disk Space**: 40 GB+ free space for models (4-bit Qwen3-VL & Viggle INT4 cut footprint roughly in half; existing ComfyUI models can be reused read-only via zero-space discovery in **Settings** / **Models**).
-- **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file on SSD. Tela Studio reads real available commit memory and VRAM for live OOM protection.
-- **Python**: Python 3.9+ (portable Python 3.12 is downloaded automatically on first launch if missing).
-- **Tela Engine**: Download `tela-windows-x86_64-cu134.zip` (CUDA 13+ drivers) or `tela-windows-x86_64-cu128.zip` from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** upscaling) and extract it. Best compatible with **tela v0.5.22 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
+- **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file (or Linux swap) on SSD. Tela Studio reads real available commit memory (`/proc/meminfo` on Linux) and VRAM for live OOM protection.
+- **Python**: Python 3.9+ (on Windows, portable Python 3.12 is downloaded automatically on first launch if missing).
+- **Tela Engine**: Download the Windows (`tela-windows-x86_64-cu134.zip` / `cu128`) or Linux (`tela-linux-x86_64-cu134.tar.gz` / `cu128`) build from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** / **TaoMate-RefVSR** upscaling) and extract it. Best compatible with **tela v0.5.24 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
 
 ## Installation
 
-1. Download `Tela-H3-Studio-v0.5.3.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
-2. Copy `studio/`, `run_tela.py`, and `启动Tela创作中台.bat` into your extracted `tela` folder alongside `bin`:
+1. Download the single unified Windows + Linux archive `Tela-H3-Studio-v0.5.4.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+2. Copy `studio/`, `run_tela.py`, `启动Tela创作中台.bat`, and `启动Tela创作中台.sh` into your extracted `tela` folder alongside `bin`:
 
    ```text
-   D:\Tela\
-   ├── bin\tela.exe           from the official tela release
+   D:\Tela\  (or ~/Tela/ on Linux)
+   ├── bin\tela.exe           (or bin/tela on Linux, from the official tela release)
    ├── assets\                from the official tela release
    ├── presets\               from the official tela release
    ├── studio\                from this repository
    ├── run_tela.py            from this repository
-   └── 启动Tela创作中台.bat    from this repository
+   ├── 启动Tela创作中台.bat    from this repository (Windows)
+   └── 启动Tela创作中台.sh     from this repository (Linux)
    ```
 
-3. Double-click `启动Tela创作中台.bat`. Keep the background console window open while using the workbench.
-4. Click **Models** (模型管家) in the top bar:
+3. **Windows**: Double-click `启动Tela创作中台.bat`. Keep the background console window open while using the workbench.
+4. **Linux Quick Start (Public Beta)**:
+   - Run the following in your extracted folder (same single release zip works for both Windows and Linux):
+     ```bash
+     chmod +x 启动Tela创作中台.sh studio/bootstrap.sh && ./启动Tela创作中台.sh
+     ```
+   - Optional overrides: set `TELA_ROOT` or `TELA_EXE` if your `tela` binary lives outside `bin/tela` or `tela-linux-x86_64-*` (for example, `TELA_ROOT=/path/to/tela ./启动Tela创作中台.sh`).
+5. Click **Models** (模型管家) in the top bar:
    - **Multi-GPU users**: Pick your preferred GPU from **Active GPU Device (`--device`)** first so precision recommendations (e.g., `NVFP4` on RTX 50 series vs. `INT4` on RTX 30/40 series) match that card.
    - **Existing ComfyUI users**: Point to your ComfyUI models folder and click **Link / Scan** to reuse MiniMax-H3 weights with zero extra disk usage.
    - **Fresh setup**: Pick a model directory, select the features you want, and click **Download Bundle** to automatically set up CUDA 12 runtime libraries, FFmpeg, and model weights.
@@ -116,6 +136,10 @@ Generated outputs are saved under `outputs/` alongside `.meta.json` parameter sn
 
 Thank you to the community members and upstream authors who helped shape Tela Studio:
 
+- **[@helloHub1212](https://github.com/helloHub1212)** — Contributed Linux bootstrap & runtime support (`启动Tela创作中台.sh`, `studio/bootstrap.sh`, POSIX binary/library/dialog discovery) landed in `v0.5.4` ([PR #9](https://github.com/panxxpan/Tela-H3-Studio/pull/9)).
+- **[@Alice414](https://github.com/Alice414)** — Contributed the Experimental Infinite Canvas (Beta) workspace & media export route landed in `v0.5.4` ([PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69)).
+- **[@pokedo0](https://github.com/pokedo0)** — Contributed main stage collapsible prompt, compact 2-tier parameter grid, and `19x19` SVG gallery star badge in `v0.5.4` ([PR #73](https://github.com/panxxpan/Tela-H3-Studio/pull/73)), as well as earlier PRs in `v0.5.1`, `v0.4.15`, and `v0.4.11`.
+- **[@Weller2018](https://github.com/Weller2018)**, **[@yangbiaoliu](https://github.com/yangbiaoliu)**, **[@EclosionY](https://github.com/EclosionY)**, **[@kevinegf](https://github.com/kevinegf)**, and **[@mytoop](https://github.com/mytoop)** — Reported Multi-Ref FL2VA anchors, Swap background `<Subject 2>` isolation, Unlimited VRAM budget tier, Swap watch-prompt FFmpeg scaling/logging, and Win32 Error 206 `-filter_complex_script` fixes resolved in `v0.5.4` ([Issues #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66), [#70](https://github.com/panxxpan/Tela-H3-Studio/issues/70), [#71](https://github.com/panxxpan/Tela-H3-Studio/issues/71), [#72](https://github.com/panxxpan/Tela-H3-Studio/issues/72), [#74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)).
 - **[@fivemz](https://github.com/fivemz)** — Contributed `1MP–16MP` & source aspect/pixel follow-reference, upscale comparison & lightbox zoom, dialogue highlighting, image caption language sync, steps/elapsed readout, and Model Manager dependency highlighting landed in `v0.5.3` ([PR #54](https://github.com/panxxpan/Tela-H3-Studio/pull/54)–[#59](https://github.com/panxxpan/Tela-H3-Studio/pull/59)).
 - **[@jqiris](https://github.com/jqiris)** — Contributed `hybrid (fl2va+ref2va)` checkpoint & `ref2v_turbo_8step/4step` accelerator LoRA detection fixes landed in `v0.5.3` ([PR #63](https://github.com/panxxpan/Tela-H3-Studio/pull/63) / [Issue #61](https://github.com/panxxpan/Tela-H3-Studio/issues/61)).
 - **[@kumo-31](https://github.com/kumo-31)** — Reported built-in Turbo/distilled checkpoints being blocked by L3 at 6 steps without external LoRAs, resolved in `v0.5.3` ([Issue #64](https://github.com/panxxpan/Tela-H3-Studio/issues/64)).

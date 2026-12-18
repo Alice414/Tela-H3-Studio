@@ -6,6 +6,48 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.4 (2026-12-18)
+
+### Full `sfumato-ai/tela v0.5.23–0.5.24` Engine Adaptation (`BEST_TELA_VERSION = "0.5.24"`)
+- **Spectral Trajectory Cache (`--spectral off|on|speed`) & LiteCa Step Cache (`--step-cache liteca`)**:
+  - Added Spectral trajectory prediction cache (`--spectral off|on|speed`, with automatic `speed` downgrade on `v0.5.23` and L2/L3 sampler and upstream-feature mutex guards).
+  - Added LiteCa step cache (`--step-cache liteca` on `v0.5.24+`, with automatic bypass diagnostics when steps < 10 or using an incompatible sampler).
+- **Windows `codec_gazer` Dynamic Unlock, `TaoMate-RefVSR` 2K Upscaling & Optional NVENC Encoding**:
+  - Probed `tela doctor --json` (`media.codec_gazer`) to dynamically unlock built-in Windows `codec_gazer` analysis instead of unconditionally blocking it.
+  - Added native **TaoMate-RefVSR** 2K latent upscaler catalog entry (`taomate_refvsr_upsampler.safetensors`) and companion Ref2VA Adapter LoRA (`taomate_refvsr_adapter.safetensors`) with 1–2 `--latent-upscaler-steps` controls and L0/L1/L3 adapter checks.
+  - Added optional NVENC hardware video encoding (`--video-codec libx264|auto|h264_nvenc` and `--video-preset`) in Settings for `tela v0.5.24+`.
+
+### Linux Support (Public Beta) ([PR #9](https://github.com/panxxpan/Tela-H3-Studio/pull/9), thanks [@helloHub1212](https://github.com/helloHub1212))
+- **Cross-Platform Launcher, Discovery & Unified Single Release Archive**:
+  - Added `启动Tela创作中台.sh` and `studio/bootstrap.sh` with automatic Python 3.9+ detection, dependency installation into `.deps/` or `.venv/`, and POSIX `tela` binary/library discovery (`bin/tela`, `tela-linux-x86_64-*`, `PATH`, `TELA_ROOT` / `TELA_EXE`, and automatic `LD_LIBRARY_PATH` setup).
+  - Added `/proc/meminfo` available-memory telemetry, `zenity`/`kdialog`/`yad` native folder/file dialogs, `xdg-open` folder opening, POSIX `no_window_flags` subprocess handling, and system package manager FFmpeg guidance.
+  - Updated `tools/build_release.py` and `studio/core/integrity_guard.py` so a single unified Windows + Linux release zip ships with `0o100755` executable bits on `.sh` launchers and full RSA-2048/SHA-256 integrity coverage.
+
+### Experimental Infinite Canvas (Beta) ([PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69), thanks [@Alice414](https://github.com/Alice414))
+- **Lazy-Loaded Isolated Workspace & Security-Hardened Media Export (`studio/static/canvas/*`, `studio/routes/canvas_routes.py`, `docs/infinite-canvas.md`)**:
+  - Added a lazy-loaded `∞ 无限画布 [实验]` (`∞ Infinite Canvas [Beta]`) entry in the top-right bar with a Beta notice banner and zero impact on main-stage initial load.
+  - Added `/canvas/choose-export-location` and `/canvas/export-assets` routes restricted strictly to validated media file extensions inside `OUTPUT_DIR` / `UPLOAD_DIR`.
+
+### Main Stage & Gallery Polish ([PR #73](https://github.com/panxxpan/Tela-H3-Studio/pull/73), thanks [@pokedo0](https://github.com/pokedo0))
+- **Collapsible Stage Prompt, Compact Parameter Grid & SVG Star Badge**:
+  - Added a collapsible top prompt bar on the stage with persistent collapse state.
+  - Redesigned the stage parameter details into a compact 2-tier grid with `<wbr>` wrapping and localized elapsed-time formatting.
+  - Upgraded gallery card starring to a `19x19` circular SVG star button alongside a star count badge.
+
+### Community Fixes & Enhancements
+- **Multi-Reference FL2VA Base & Optional First/Last Frame Anchors ([Issue #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66), thanks [@Weller2018](https://github.com/Weller2018))**:
+  - Allowed selecting FL2VA checkpoints in Multi-Reference mode with an optional collapsible First/Last Frame anchor section and informational consistency guidance.
+- **Swap Background Reference Anti-`<Subject 2>` Isolation ([Issue #70](https://github.com/panxxpan/Tela-H3-Studio/issues/70), thanks [@yangbiaoliu](https://github.com/yangbiaoliu))**:
+  - Isolated `bg` role images in Swap AI watch-prompt and polish pipelines so background references never spawn a spurious `<Subject 2>` character.
+- **Unlimited VRAM Budget Tier ([Issue #71](https://github.com/panxxpan/Tela-H3-Studio/issues/71), thanks [@EclosionY](https://github.com/EclosionY))**:
+  - Added an **Unlimited** (`不限制显存`) VRAM budget tier in Settings to omit `--vram-budget` and skip automatic VRAM capping when desired.
+- **Swap AI Watch-Prompt Even Scaling & Diagnostics ([Issue #72](https://github.com/panxxpan/Tela-H3-Studio/issues/72), thanks [@kevinegf](https://github.com/kevinegf))**:
+  - Forced even `352x198` grid cell sizing with `force_divisible_by=2` and surfaced FFmpeg `stderr` diagnostics on frame-extraction failures.
+- **FFmpeg `-filter_complex_script` Temp File Dispatch ([Issue #74](https://github.com/panxxpan/Tela-H3-Studio/issues/74), thanks [@mytoop](https://github.com/mytoop))**:
+  - Moved long FFmpeg `filter_complex` graphs into temporary `-filter_complex_script` files to eliminate Win32 Error 206 command-line length overflows.
+
+---
+
 ## v0.5.3 (2026-12-16)
 
 ### Prompt `@` Autocomplete, Global Layout Hardening & Community PR/Issue Integrations

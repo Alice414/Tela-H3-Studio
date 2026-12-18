@@ -50,6 +50,7 @@ class LatentUpscalerMixin(MigratedModel):
     latent_upscaler_denoise: float = 0.45
     latent_upscaler_scale: float = 2.0
     latent_upscaler_size: str = ""
+    latent_upscaler_steps: int = 0
 
 
 class ControlNetMixin(MigratedModel):
@@ -95,6 +96,7 @@ class CommonGenMixin(PostUpscalerMixin):
     slg: str = ""
     refiner_residency: str = "auto"  # auto | host
     metadata_mode: str = "embed"  # embed | sidecar | none
+    spectral: str = "off"  # off | on | speed | on:... | speed:...
     extra_args: str = ""
     expert_override: bool = False
 
@@ -114,7 +116,7 @@ class VideoSwapSharedMixin(CommonGenMixin, LatentUpscalerMixin, ControlNetMixin)
     spark_warmup: float | None = None
     spark_min_rows: int | None = None
     spark_reblock_reuse: str = "on"  # on | off
-    step_cache: str = "off"  # off | tea | taylor | reuse | reuse+tea
+    step_cache: str = "off"  # off | tea | taylor | reuse | reuse+tea | reuse+taylor | liteca
     step_cache_thresh: float | None = None
     window_mode: str = "auto"  # auto | off | manual
     window_frames: int = 141
@@ -189,7 +191,7 @@ class SettingsReq(MigratedModel):
     models_dir: str | None = None
     gpu_device: int | None = None
     vram_policy: str | None = None
-    vram_budget_mode: str | None = None  # recommended | low | high | custom
+    vram_budget_mode: str | None = None  # recommended | low | high | custom | unlimited
     vram_budget_custom_gb: float | None = None
     ram_budget_mode: str | None = None  # auto | custom
     ram_budget_custom_gb: float | None = None
@@ -198,6 +200,8 @@ class SettingsReq(MigratedModel):
     text_int4: bool | None = None
     preview_mode: str | None = None  # auto | taeh3_12 | taeh3_24 | linear | off
     gpu_limit: int | None = None  # 0=off | 10..100
+    video_codec: str | None = None  # libx264 | auto | h264_nvenc
+    video_preset: str | None = None  # "" | p1..p7 | ultrafast..placebo
     comfyui_fallback: bool | None = None
     extra_models_dirs: list[str] | None = None
     user_ui_mode: str | None = None

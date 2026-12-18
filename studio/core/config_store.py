@@ -231,7 +231,7 @@ def _normalize_vram_policy(raw: Any) -> str:
 
 def _normalize_vram_budget_mode(raw: Any) -> str:
     val = str(raw or "recommended").strip().lower()
-    return val if val in ("recommended", "low", "high", "custom") else "recommended"
+    return val if val in ("recommended", "low", "high", "custom", "unlimited") else "recommended"
 
 
 def _normalize_ram_budget_mode(raw: Any) -> str:
@@ -309,6 +309,39 @@ def _normalize_gpu_limit(raw: Any) -> int:
     return max(10, min(100, val))
 
 
+_VALID_VIDEO_CODECS: tuple[str, ...] = ("libx264", "auto", "h264_nvenc")
+_VALID_VIDEO_PRESETS: tuple[str, ...] = (
+    "",
+    "p1",
+    "p2",
+    "p3",
+    "p4",
+    "p5",
+    "p6",
+    "p7",
+    "ultrafast",
+    "superfast",
+    "veryfast",
+    "faster",
+    "fast",
+    "medium",
+    "slow",
+    "slower",
+    "veryslow",
+    "placebo",
+)
+
+
+def _normalize_video_codec(raw: Any) -> str:
+    val = str(raw or "libx264").strip().lower()
+    return val if val in _VALID_VIDEO_CODECS else "libx264"
+
+
+def _normalize_video_preset(raw: Any) -> str:
+    val = str(raw or "").strip().lower()
+    return val if val in _VALID_VIDEO_PRESETS else ""
+
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "onboarding_done": False,
     "user_mode": "",
@@ -317,7 +350,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "extra_models_dirs": [],
     "gpu_device": 0,
     "vram_policy": "auto",  # auto | quality | speed | low_vram
-    "vram_budget_mode": "recommended",  # recommended | low | high | custom
+    "vram_budget_mode": "recommended",  # recommended | low | high | custom | unlimited
     "vram_budget_custom_gb": 0.0,
     "ram_budget_mode": "auto",  # auto | custom
     "ram_budget_custom_gb": 0.0,
@@ -326,6 +359,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "text_int4": False,  # Legacy compat synced with text_quant == "int4"
     "preview_mode": "auto",  # auto | taeh3_12 | taeh3_24 | linear | off
     "gpu_limit": 0,  # 0=off, or 10..100 for --gpu-limit <N>%
+    "video_codec": "libx264",  # libx264 | auto | h264_nvenc
+    "video_preset": "",  # "" | p1..p7 | ultrafast..placebo
     "comfyui_fallback": True,  # Read-only $COMFYUI_MODELS fallback discovery
     "llm_api_base": "",
     "llm_api_key": "",
@@ -380,6 +415,8 @@ def load_config() -> dict[str, Any]:
     cfg["text_int4"] = cfg["text_quant"] == "int4"
     cfg["preview_mode"] = app_attr("_normalize_preview_mode", _normalize_preview_mode)(cfg.get("preview_mode"))
     cfg["gpu_limit"] = app_attr("_normalize_gpu_limit", _normalize_gpu_limit)(cfg.get("gpu_limit"))
+    cfg["video_codec"] = app_attr("_normalize_video_codec", _normalize_video_codec)(cfg.get("video_codec"))
+    cfg["video_preset"] = app_attr("_normalize_video_preset", _normalize_video_preset)(cfg.get("video_preset"))
     cfg["comfyui_fallback"] = bool(cfg.get("comfyui_fallback", True))
     cfg["extra_models_dirs"] = app_attr("_normalize_extra_models_dirs", _normalize_extra_models_dirs)(
         cfg.get("extra_models_dirs"), str(cfg.get("models_dir") or "")
@@ -475,6 +512,13 @@ def _atomic_write_json(path: Path, payload: Any) -> None:
 
 def save_config(cfg: dict[str, Any]) -> None:
     cfg_file = app_attr("CONFIG_FILE", DEFAULT_CONTEXT.CONFIG_FILE)
+    if isinstance(cfg, dict):
+        if "vram_budget_mode" in cfg:
+            cfg["vram_budget_mode"] = _normalize_vram_budget_mode(cfg.get("vram_budget_mode"))
+        if "video_codec" in cfg:
+            cfg["video_codec"] = _normalize_video_codec(cfg.get("video_codec"))
+        if "video_preset" in cfg:
+            cfg["video_preset"] = _normalize_video_preset(cfg.get("video_preset"))
     app_attr("_atomic_write_json", _atomic_write_json)(cfg_file, cfg)
 
 
@@ -641,6 +685,8 @@ __all__ = [
     "_normalize_preview_mode",
     "_normalize_ram_budget_mode",
     "_normalize_text_quant",
+    "_normalize_video_codec",
+    "_normalize_video_preset",
     "_normalize_vram_budget_mode",
     "_normalize_vram_policy",
     "_prompt_short_title",

@@ -29,10 +29,12 @@ TOP_LEVEL_FILES = (
     "requirements.txt",
     "run_tela.py",
     "启动Tela创作中台.bat",
+    "启动Tela创作中台.sh",
 )
 
 DOC_FILES = (
     "docs/I18N.md",
+    "docs/infinite-canvas.md",
     "docs/screenshots/tela-studio-main.png",
 )
 
@@ -45,6 +47,7 @@ REQUIRED_IN_ZIP = (
     "requirements.txt",
     "run_tela.py",
     "启动Tela创作中台.bat",
+    "启动Tela创作中台.sh",
     "studio/__init__.py",
     "studio/STUDIO_LICENSE.txt",
     "studio/app.py",
@@ -61,6 +64,7 @@ REQUIRED_IN_ZIP = (
     "studio/i18n.py",
     "studio/model_registry.py",
     "studio/bootstrap.ps1",
+    "studio/bootstrap.sh",
     "studio/services/auto_shutdown.py",
     "studio/services/completion_notify.py",
     "studio/static/index.html",
@@ -75,7 +79,7 @@ REQUIRED_IN_ZIP = (
     "studio/static/locales/en.json",
 )
 
-EXCLUDED_DIRS = {"__pycache__", ".git", ".keys", ".pytest_cache", ".mypy_cache", "node_modules"}
+EXCLUDED_DIRS = {"__pycache__", ".deps", ".git", ".keys", ".pytest_cache", ".mypy_cache", "node_modules"}
 EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".pyd", ".tmp", ".log", ".bak"}
 
 
@@ -166,7 +170,24 @@ def build_zip(root: Path, output_path: Path | None = None) -> Path:
 
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for full, arc in entries:
-            zf.write(full, arcname=arc)
+            if arc.endswith(".sh"):
+                data = full.read_bytes()
+                zi = zipfile.ZipInfo(arc)
+                st_mtime = datetime.datetime.fromtimestamp(full.stat().st_mtime)
+                zi.date_time = (
+                    max(1980, st_mtime.year),
+                    st_mtime.month,
+                    st_mtime.day,
+                    st_mtime.hour,
+                    st_mtime.minute,
+                    st_mtime.second,
+                )
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                zi.create_system = 3
+                zi.external_attr = (0o100755 & 0xFFFF) << 16
+                zf.writestr(zi, data)
+            else:
+                zf.write(full, arcname=arc)
 
     # Verify archive integrity, absence of forbidden user/runtime files, and full
     # compatibility with studio/updater.py's self-update whitelist & core-file contract.
@@ -177,7 +198,7 @@ def build_zip(root: Path, output_path: Path | None = None) -> Path:
         names = zf.namelist()
         for name in names:
             if (
-                name.startswith(("bin/", "outputs/", ".git/", ".keys/"))
+                name.startswith(("bin/", "outputs/", ".deps/", ".git/", ".keys/"))
                 or "__pycache__" in name
                 or name.lower().endswith((".zip", ".pyc", ".private.json"))
                 or name in (

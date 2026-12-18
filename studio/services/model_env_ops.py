@@ -40,6 +40,8 @@ from studio.core.config_store import (
     _normalize_model_download_source,
     _normalize_preview_mode,
     _normalize_text_quant,
+    _normalize_video_codec,
+    _normalize_video_preset,
     _resolve_comfy_models_dir,
     _tela_runtime_env,
     load_config,
@@ -656,6 +658,11 @@ def _worker_fix_ffmpeg(force_upgrade: bool = False) -> dict[str, Any]:
                 except OSError:
                     pass
 
+    if os_mod.name != "nt":
+        raise RuntimeError(
+            "Linux/macOS 请通过系统包管理器安装完整版 FFmpeg（含 ffmpeg 与 ffprobe），例如："
+            "sudo apt-get update && sudo apt-get install -y ffmpeg 或 sudo dnf install -y ffmpeg。"
+        )
     if tasks is not None:
         tasks.log("尝试调用 winget 兜底安装 FFmpeg ...")
     rc = tasks.run_cmd([
@@ -1592,7 +1599,7 @@ def save_settings_service(req: SettingsReq) -> dict[str, Any]:
         cfg["vram_policy"] = raw_pol
     if req.vram_budget_mode is not None:
         raw_bm = str(req.vram_budget_mode).strip().lower()
-        if raw_bm not in ("recommended", "low", "high", "custom"):
+        if raw_bm not in ("recommended", "low", "high", "custom", "unlimited"):
             raise HTTPException(status_code=400, detail="无效的显存预算档位 (vram_budget_mode)")
         cfg["vram_budget_mode"] = raw_bm
     if req.vram_budget_custom_gb is not None:
@@ -1670,6 +1677,16 @@ def save_settings_service(req: SettingsReq) -> dict[str, Any]:
         cfg["preview_mode"] = _normalize_preview_mode(raw_pm)
     if req.gpu_limit is not None:
         cfg["gpu_limit"] = _normalize_gpu_limit(req.gpu_limit)
+    if req.video_codec is not None:
+        raw_vc = str(req.video_codec or "").strip().lower()
+        if raw_vc not in ("libx264", "auto", "h264_nvenc"):
+            raise HTTPException(status_code=400, detail="无效的视频编码器 (video_codec)")
+        cfg["video_codec"] = _normalize_video_codec(raw_vc)
+    if req.video_preset is not None:
+        raw_vp = str(req.video_preset or "").strip().lower()
+        if raw_vp and _normalize_video_preset(raw_vp) != raw_vp:
+            raise HTTPException(status_code=400, detail="无效的视频编码预设 (video_preset)")
+        cfg["video_preset"] = _normalize_video_preset(raw_vp)
     if req.comfyui_fallback is not None:
         cfg["comfyui_fallback"] = bool(req.comfyui_fallback)
         inv_caches()
