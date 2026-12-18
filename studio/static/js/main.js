@@ -55,6 +55,8 @@ import {
   schedulePreview,
 } from './workspaces/preflight-queue.js';
 
+globalThis.__telaState = state;
+
 export async function bootStudioApp() {
   if (globalThis._studioBootStarted) return;
   globalThis._studioBootStarted = true;
