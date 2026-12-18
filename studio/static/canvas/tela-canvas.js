@@ -4,6 +4,20 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
+  const PATCH_CURRENT_VERSION = '1.0.0';
+  const PATCH_MANIFEST_URL = 'https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json';
+  const PATCH_REPO_URL = 'https://github.com/Alice414/tela-infinite-canvas';
+  const patchUpdate = {
+    status: 'idle',
+    checkedAt: '',
+    latest: '',
+    notes: '',
+    releaseUrl: PATCH_REPO_URL,
+    updateAvailable: false,
+    compatible: true,
+    reason: '',
+    error: ''
+  };
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -85,6 +99,154 @@
       if (!r.ok) throw new Error(data.detail || data.message || ('HTTP ' + r.status));
       return data;
     });
+  }
+
+  function compareVersions(left, right) {
+    const norm = v => String(v || '').replace(/^v/i, '').split('.').map(n => Number.parseInt(n, 10) || 0);
+    const a = norm(left);
+    const b = norm(right);
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      const av = a[i] || 0;
+      const bv = b[i] || 0;
+      if (av > bv) return 1;
+      if (av < bv) return -1;
+    }
+    return 0;
+  }
+
+  function readStudioVersion() {
+    const tag = document.getElementById('verTag');
+    const match = String(tag?.textContent || '').match(/v?(\d+\.\d+\.\d+)/);
+    return match ? match[1] : '';
+  }
+
+  function satisfiesConstraint(version, constraint) {
+    if (!version) return true;
+    const match = constraint.trim().match(/^([<>=!~]+)?\s*(.+)$/);
+    if (!match) return true;
+    const op = match[1] || '>=';
+    const target = match[2];
+    const cmp = compareVersions(version, target);
+    if (op === '>=') return cmp >= 0;
+    if (op === '<=') return cmp <= 0;
+    if (op === '>') return cmp > 0;
+    if (op === '<') return cmp < 0;
+    if (op === '=') return cmp === 0;
+    return true;
+  }
+
+  function satisfiesRange(version, range) {
+    if (!range || !version) return true;
+    return String(range).split(/\s+/).filter(Boolean).every(c => satisfiesConstraint(version, c));
+  }
+
+  function checkPatchCompatibility(manifest) {
+    const compat = manifest.compatible || {};
+    const studio = readStudioVersion();
+    const studioRange = compat.tela_studio || compat.compatible_tela || '';
+    if (studioRange && !satisfiesRange(studio, studioRange)) {
+      return { ok: false, reason: `补丁仅支持 Tela Studio ${studioRange}，当前为 ${studio || '未知版本'}。` };
+    }
+    if (Number(compat.canvas_schema) && Number(compat.canvas_schema) !== 1) {
+      return { ok: false, reason: '当前画布存档结构与补丁版本不匹配。' };
+    }
+    return { ok: true, reason: '' };
+  }
+
+  function renderPatchUpdate() {
+    if (!canvas) return;
+    const btn = $('#tcUpdateCheck', canvas);
+    const badge = $('#tcUpdateBadge', canvas);
+    const latest = $('#tcUpdateLatest', canvas);
+    const time = $('#tcUpdateTime', canvas);
+    const summary = $('#tcUpdateSummary', canvas);
+    const notesWrap = $('#tcUpdateNotesWrap', canvas);
+    const notes = $('#tcUpdateNotes', canvas);
+    const applyBtn = $('#tcUpdateApply', canvas);
+    const releaseLink = $('#tcUpdateRelease', canvas);
+    if (!btn || !badge) return;
+
+    btn.classList.toggle('has-update', patchUpdate.updateAvailable && patchUpdate.compatible);
+    const dot = $('.tc-update-dot', btn);
+    if (dot) dot.hidden = !(patchUpdate.updateAvailable && patchUpdate.compatible);
+
+    if (latest) latest.textContent = patchUpdate.latest ? `v${patchUpdate.latest}` : '--';
+    if (time) time.textContent = patchUpdate.checkedAt ? `上次检查 ${patchUpdate.checkedAt}` : '';
+    if (releaseLink) releaseLink.href = patchUpdate.releaseUrl || PATCH_REPO_URL;
+
+    badge.className = 'tc-update-badge';
+    if (patchUpdate.status === 'checking') {
+      badge.classList.add('b-blue');
+      badge.textContent = '检查中';
+      summary.textContent = '正在检查画布补丁版本与兼容信息...';
+    } else if (patchUpdate.status === 'error') {
+      badge.classList.add('b-amber');
+      badge.textContent = '网络暂不可达';
+      summary.textContent = patchUpdate.error || '暂时无法连接补丁仓库，请检查网络或代理后重试。';
+    } else if (patchUpdate.updateAvailable && !patchUpdate.compatible) {
+      badge.classList.add('b-amber');
+      badge.textContent = '不兼容';
+      summary.textContent = patchUpdate.reason || '当前版本与该补丁不兼容，已停止自动安装。';
+    } else if (patchUpdate.updateAvailable) {
+      badge.classList.add('b-amber');
+      badge.textContent = '发现新补丁';
+      summary.textContent = `检测到画布补丁 v${patchUpdate.latest}，当前为 v${PATCH_CURRENT_VERSION}。`;
+    } else if (patchUpdate.status === 'latest') {
+      badge.classList.add('b-green');
+      badge.textContent = '已是最新补丁';
+      summary.textContent = `当前画布补丁 v${PATCH_CURRENT_VERSION} 已是最新版本。`;
+    } else {
+      badge.textContent = '尚未检查';
+      summary.textContent = '打开画布后会自动检查补丁版本。';
+    }
+
+    const hasNotes = !!patchUpdate.notes && patchUpdate.notes.trim();
+    if (notesWrap) notesWrap.hidden = !hasNotes;
+    if (notes) notes.textContent = patchUpdate.notes;
+    if (applyBtn) applyBtn.hidden = !(patchUpdate.updateAvailable && patchUpdate.compatible);
+  }
+
+  async function checkPatchUpdate({ silent = false } = {}) {
+    if (!canvas || patchUpdate.status === 'checking') return;
+    patchUpdate.status = 'checking';
+    patchUpdate.error = '';
+    patchUpdate.reason = '';
+    renderPatchUpdate();
+    try {
+      const manifest = await fetch(PATCH_MANIFEST_URL, { cache: 'no-store' }).then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      });
+      patchUpdate.latest = String(manifest.latest_version || '').replace(/^v/i, '');
+      patchUpdate.notes = String(manifest.release_notes || '');
+      patchUpdate.releaseUrl = String(manifest.release_url || PATCH_REPO_URL);
+      const compatibility = checkPatchCompatibility(manifest);
+      patchUpdate.compatible = compatibility.ok;
+      patchUpdate.reason = compatibility.reason;
+      patchUpdate.updateAvailable = compareVersions(patchUpdate.latest, PATCH_CURRENT_VERSION) > 0;
+      patchUpdate.status = 'latest';
+      patchUpdate.checkedAt = new Date().toLocaleString('zh-CN', { hour12: false });
+      if (!silent && patchUpdate.updateAvailable && patchUpdate.compatible) toast(`发现新画布补丁 v${patchUpdate.latest}`, 'success');
+    } catch (err) {
+      patchUpdate.status = 'error';
+      patchUpdate.error = err.message || String(err);
+      patchUpdate.updateAvailable = false;
+      patchUpdate.checkedAt = new Date().toLocaleString('zh-CN', { hour12: false });
+      if (!silent) toast('画布补丁检查失败：' + patchUpdate.error);
+    }
+    renderPatchUpdate();
+  }
+
+  function openPatchUpdateModal() {
+    if (!canvas) return;
+    $('#tcUpdateModal', canvas).hidden = false;
+    renderPatchUpdate();
+    void checkPatchUpdate({ silent: false });
+  }
+
+  function closePatchUpdateModal() {
+    if (!canvas) return;
+    $('#tcUpdateModal', canvas).hidden = true;
   }
 
   function optionValues(id) {
@@ -3623,6 +3785,7 @@
           <button class="tc-btn" id="tcExport">导出</button>
           <button class="tc-btn" id="tcImport">导入</button>
           <button class="tc-btn danger" id="tcClear">清空</button>
+          <button class="tc-btn" id="tcUpdateCheck" title="检查画布补丁更新"><span class="tc-update-dot" hidden>!</span><span>检查更新</span></button>
           <button class="tc-btn primary" id="tcClose">返回 Tela</button>
         </div>
       </div>
@@ -3682,6 +3845,37 @@
         <button type="button" class="tc-btn" id="tcClearSelection">取消选择</button>
       </div>
       <div class="tc-hint">双击空白添加节点 · Ctrl+左键框选/点选，框选后可创建分组 · Alt+拖动节点复制 · 拖动右侧圆点连线 · 滚轮缩放 · 空白拖动平移 · Delete 删除</div>
+      <div class="tc-update-mask" id="tcUpdateModal" hidden>
+        <div class="tc-update-dialog" role="dialog" aria-modal="true" aria-label="画布补丁更新">
+          <div class="tc-update-h">
+            <div><b>画布补丁更新</b><span class="sub">仅检查本画布补丁，不替换 Tela Studio 本体</span></div>
+            <button type="button" class="tc-btn" id="tcUpdateClose" title="关闭">×</button>
+          </div>
+          <div class="tc-update-b">
+            <div class="tc-update-card">
+              <div class="tc-update-row">
+                <div class="tc-update-title"><strong>Tela 画布补丁</strong><span class="tc-update-badge" id="tcUpdateBadge">尚未检查</span></div>
+                <button type="button" class="tc-btn" id="tcUpdateRefresh">立即检查</button>
+              </div>
+              <div class="tc-update-versions">
+                <span>当前版本 <code id="tcUpdateCurrent">v${PATCH_CURRENT_VERSION}</code></span>
+                <span>最新版本 <code id="tcUpdateLatest">--</code></span>
+                <span class="sub" id="tcUpdateTime"></span>
+              </div>
+              <div class="sub" id="tcUpdateSummary">打开画布后会自动检查补丁版本。</div>
+              <div id="tcUpdateNotesWrap" hidden>
+                <div class="lbl"><span>版本更新日志</span></div>
+                <pre class="tc-update-notes" id="tcUpdateNotes"></pre>
+              </div>
+              <div class="tc-update-actions">
+                <button type="button" class="tc-btn primary" id="tcUpdateApply" hidden>下载并安装补丁</button>
+                <a class="tc-btn" id="tcUpdateRelease" href="${PATCH_REPO_URL}" target="_blank" rel="noopener">前往补丁仓库 ↗</a>
+              </div>
+              <div class="sub tc-update-safe">本地测试阶段：暂不自动覆盖文件。正式补丁需校验 SHA-256、文件路径白名单、备份旧版，并确认兼容当前 Tela 工作台版本。</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="tc-menu" id="tcMenu">
         <div class="tc-menu-title">添加节点</div>
         ${Object.keys(TYPE_META).map(k => `<button class="tc-menu-item" data-menu-add="${k}"><span class="ic">${TYPE_META[k].icon}</span>${TYPE_META[k].label}</button>`).join('')}
@@ -3798,6 +3992,11 @@
       renderAll(); saveState();
     });
     $('#tcProject', canvas).addEventListener('input', e => { state.project = e.target.value; saveState(); });
+    $('#tcUpdateCheck', canvas).addEventListener('click', openPatchUpdateModal);
+    $('#tcUpdateClose', canvas).addEventListener('click', closePatchUpdateModal);
+    $('#tcUpdateRefresh', canvas).addEventListener('click', () => checkPatchUpdate({ silent: false }));
+    $('#tcUpdateModal', canvas).addEventListener('click', e => { if (e.target === $('#tcUpdateModal', canvas)) closePatchUpdateModal(); });
+    $('#tcUpdateApply', canvas).addEventListener('click', () => toast('补丁安装接口仍在测试阶段，请先从补丁仓库查看版本说明。'));
 
     $$('[data-add]', canvas).forEach(b => b.addEventListener('click', () => {
       const r = stage.getBoundingClientRect();
@@ -3901,6 +4100,7 @@
     renderAll();
     requestAnimationFrame(() => { applyView(); fitView(); });
     document.getElementById('btnOpenCanvas')?.classList.add('active');
+    void checkPatchUpdate({ silent: true });
   }
 
   function closeCanvas() {
