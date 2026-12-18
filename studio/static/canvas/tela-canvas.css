@@ -19,6 +19,22 @@
 }
 @media (max-width:1180px){.tc-beta-banner{max-width:240px;}}
 @media (max-width:900px){.tc-beta-banner{display:none;}}
+.tc-credit{
+  min-width:0; max-width:360px; white-space:normal; line-height:1.25;
+  padding:4px 10px; border-radius:10px; font-size:11px; font-weight:800;
+  background:linear-gradient(135deg,rgba(124,108,255,.18),rgba(56,189,248,.14));
+  border:1px solid rgba(155,139,255,.45); color:#f3f0ff;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.tc-watermark{
+  position:absolute; right:16px; bottom:64px; z-index:22;
+  max-width:380px; padding:7px 10px; border-radius:10px;
+  background:rgba(13,16,24,.80); border:1px solid rgba(124,108,255,.34);
+  color:#dcd6ff; font-size:11px; font-weight:700; line-height:1.35;
+  pointer-events:none; backdrop-filter:blur(10px);
+}
+@media (max-width:900px){.tc-credit{display:none;}}
+@media (max-width:640px){.tc-watermark{max-width:260px;right:10px;bottom:58px;}}
 .tc-project{
   min-width:120px; max-width:300px; height:32px; border:1px solid #2a3142; background:#111521; color:#e8ebf2;
   border-radius:8px; padding:0 10px; font-size:13px; outline:none;

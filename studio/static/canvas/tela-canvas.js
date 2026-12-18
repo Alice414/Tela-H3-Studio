@@ -4,9 +4,17 @@
 
   const LS_KEY = 'tela_libtv_canvas_v1';
   const PRESET_KEY = 'tela_libtv_prompt_presets_v1';
-  const PATCH_CURRENT_VERSION = '1.0.3';
-  const PATCH_MANIFEST_URL = 'https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json';
-  const PATCH_REPO_URL = 'https://github.com/Alice414/tela-infinite-canvas';
+  const PATCH_CURRENT_VERSION = '1.0.4';
+  const PATCH_REPO_OWNER = 'Alice414';
+  const PATCH_REPO_NAME = 'tela-infinite-canvas';
+  const PATCH_REPO_BRANCH = 'main';
+  const PATCH_MANIFEST_PATH = 'patch-manifest.json';
+  const PATCH_MANIFEST_URLS = [
+    `https://raw.githubusercontent.com/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}/${PATCH_REPO_BRANCH}/${PATCH_MANIFEST_PATH}`,
+    `https://cdn.jsdelivr.net/gh/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}@${PATCH_REPO_BRANCH}/${PATCH_MANIFEST_PATH}`,
+    `https://cdn.statically.io/gh/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}/${PATCH_REPO_BRANCH}/${PATCH_MANIFEST_PATH}`
+  ];
+  const PATCH_REPO_URL = `https://github.com/${PATCH_REPO_OWNER}/${PATCH_REPO_NAME}`;
   const patchUpdate = {
     status: 'idle',
     checkedAt: '',
@@ -247,6 +255,22 @@
     }
   }
 
+  async function fetchPatchManifest() {
+    let lastError = null;
+    for (const url of PATCH_MANIFEST_URLS) {
+      try {
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data || typeof data !== 'object') throw new Error('清单 JSON 结构无效');
+        return data;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error('无法连接补丁清单源');
+  }
+
   async function checkPatchUpdate({ silent = false } = {}) {
     if (!canvas || patchUpdate.status === 'checking') return;
     patchUpdate.status = 'checking';
@@ -254,10 +278,7 @@
     patchUpdate.reason = '';
     renderPatchUpdate();
     try {
-      const manifest = await fetch(PATCH_MANIFEST_URL, { cache: 'no-store' }).then(r => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      });
+      const manifest = await fetchPatchManifest();
       patchUpdate.latest = String(manifest.latest_version || '').replace(/^v/i, '');
       patchUpdate.notes = String(manifest.release_notes || '');
       patchUpdate.releaseUrl = String(manifest.release_url || PATCH_REPO_URL);
@@ -3958,6 +3979,7 @@
       <div class="tc-topbar">
         <div class="tc-logo"><span class="tc-mark">∞</span><span>Tela 无限画布</span></div>
         <span class="tc-beta-banner" title="实验性测试功能">实验性测试功能 (Beta) · 数据仅存本地，生产任务请以主工作台为准</span>
+        <span class="tc-credit" title="版权署名">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</span>
         <input id="tcProject" class="tc-project" value="未命名画布" />
         <div class="tc-top-actions">
           <button class="tc-btn" id="tcFit">适应画布</button>
@@ -4024,6 +4046,7 @@
         <button type="button" class="tc-btn" id="tcClearSelection">取消选择</button>
       </div>
       <div class="tc-hint">左键空白拖框多选 · 中键空白拖动平移 · Ctrl/单击加选 · 双击节点标题重命名 · 素材节点按住左键或中键拖动 · Alt+拖动节点复制 · 拖动右侧圆点连线 · 滚轮缩放 · Delete 删除</div>
+      <div class="tc-watermark">Tela无限画布由抖音@筑梦空间 开发，禁止商用或倒卖！</div>
       <div class="tc-update-mask" id="tcUpdateModal" hidden>
         <div class="tc-update-dialog" role="dialog" aria-modal="true" aria-label="画布补丁更新">
           <div class="tc-update-h">

@@ -1546,7 +1546,7 @@ export async function openExperimentalCanvas() {
       const link = document.createElement('link');
       link.id = 'telaCanvasCss';
       link.rel = 'stylesheet';
-      link.href = '/static/canvas/tela-canvas.css?v=0.5.4-canvas-1.0.3';
+      link.href = '/static/canvas/tela-canvas.css?v=0.5.4-canvas-1.0.4';
       (document.head || document.documentElement || document.body)?.appendChild?.(link);
     }
     if (typeof globalThis.openTelaCanvas !== 'function') {
@@ -1557,7 +1557,7 @@ export async function openExperimentalCanvas() {
           if (!script) {
             script = document.createElement('script');
             script.id = 'telaCanvasJs';
-            script.src = '/static/canvas/tela-canvas.js?v=0.5.4-canvas-1.0.3';
+            script.src = '/static/canvas/tela-canvas.js?v=0.5.4-canvas-1.0.4';
             script.async = true;
           }
           const cleanup = () => {
