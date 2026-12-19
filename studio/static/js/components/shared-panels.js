@@ -141,8 +141,15 @@ export function enhanceSearchSelect(sel) {
 
   const updateKbHighlight = () => {
     enabledOpts.forEach((b, idx) => b.classList.toggle('kb', idx === kbIdx));
-    if (kbIdx >= 0 && enabledOpts[kbIdx]?.scrollIntoView) {
-      enabledOpts[kbIdx].scrollIntoView({ block: 'nearest' });
+    const cur = kbIdx >= 0 ? enabledOpts[kbIdx] : null;
+    if (!cur) return;
+    if (typeof cur.offsetTop === 'number' && typeof list.clientHeight === 'number' && list.clientHeight > 0) {
+      const top = cur.offsetTop;
+      const bottom = top + (cur.offsetHeight || 32);
+      if (top < list.scrollTop) list.scrollTop = top;
+      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    } else if (typeof cur.scrollIntoView === 'function') {
+      cur.scrollIntoView({ block: 'nearest' });
     }
   };
 
@@ -236,18 +243,44 @@ export function enhanceSearchSelect(sel) {
   const openMenu = () => {
     if (sel.disabled) return;
     _ssCloseAll(wrap);
-    menu.classList.remove('ss-align-right');
+    menu.classList.remove('ss-align-right', 'ss-align-top');
+    if (menu.style) menu.style.maxWidth = '';
+    if (list.style) list.style.maxHeight = '';
     wrap.classList.add('open');
     btn.setAttribute('aria-expanded', 'true');
     search.value = '';
     buildList('');
     if (typeof window !== 'undefined' && typeof menu.getBoundingClientRect === 'function') {
       const rect = menu.getBoundingClientRect();
-      if (rect && Number(window.innerWidth) > 0 && rect.right > window.innerWidth - 12) {
-        menu.classList.add('ss-align-right');
+      const winW = Number(window.innerWidth) || 0;
+      const winH = Number(window.innerHeight) || 0;
+      const btnRect = typeof btn.getBoundingClientRect === 'function' ? btn.getBoundingClientRect() : null;
+      if (rect && winW > 0) {
+        if (rect.right > winW - 12) {
+          menu.classList.add('ss-align-right');
+          if (btnRect && btnRect.right > 80 && menu.style) {
+            menu.style.maxWidth = `${Math.max(200, Math.min(520, Math.floor(btnRect.right - 16)))}px`;
+          }
+        } else if (btnRect && btnRect.left >= 0 && menu.style) {
+          menu.style.maxWidth = `${Math.max(200, Math.min(520, Math.floor(winW - btnRect.left - 16)))}px`;
+        }
+      }
+      if (rect && winH > 0) {
+        const anchorTop = btnRect && Number.isFinite(btnRect.top) ? btnRect.top : rect.top - 40;
+        const anchorBottom = btnRect && Number.isFinite(btnRect.bottom) ? btnRect.bottom : rect.top - 4;
+        const spaceBelow = winH - anchorBottom - 12;
+        const spaceAbove = anchorTop - 12;
+        const alignTop = rect.bottom > winH - 12 && spaceBelow < 240 && spaceAbove > spaceBelow;
+        if (alignTop) menu.classList.add('ss-align-top');
+        const availV = alignTop ? spaceAbove : spaceBelow;
+        if (availV > 0 && availV < 376 && list.style) {
+          list.style.maxHeight = `${Math.max(120, Math.min(320, Math.floor(availV - 54)))}px`;
+        }
       }
     }
-    const focusSearch = () => search.focus();
+    const focusSearch = () => {
+      try { search.focus({ preventScroll: true }); } catch { search.focus(); }
+    };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusSearch);
     else focusSearch();
   };
@@ -323,7 +356,7 @@ export function enhanceSearchSelect(sel) {
       if (wrap.classList.contains('open')) buildList(search.value);
     });
     try {
-      obs.observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+      obs.observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'label'] });
     } catch {}
   }
 

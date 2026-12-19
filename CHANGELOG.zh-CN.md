@@ -6,6 +6,29 @@
 
 ---
 
+## v0.5.6（2026-12-19）
+
+### LoRA 下拉菜单修复与全代码库滚动 Flex 容器布局审计
+- **修复多 LoRA 下拉列表纵向压扁截断（[Issue #88](https://github.com/panxxpan/Tela-H3-Studio/issues/88)，感谢 [@244972866](https://github.com/244972866)）**：
+  - 修复 `.ss-opt` 开启单行省略后在 11+ 个 LoRA 超出 `320px` 高度时被 Flexbox 纵向压扁成细条（形似乱码）的问题，为 `.ss-list > *` / `.ss-opt` / `.ss-grp` / `.ss-empty` 增加 `flex: 0 0 auto; flex-shrink: 0;` 与 `min-height: 32px`。
+  - 新增靠视口底部自动向上弹出（`.ss-menu.ss-align-top`）、水平与垂直最大尺寸限幅、列表内部 `scrollTop` 滚动避免外层页面跳动、`37px` 等高对齐以及 `MutationObserver` 监听 `characterData` + `label` 实现简/繁/英即时同步。
+  - 在 `base-layout.css` 补齐缺失的 `--blue-bg` 与 `--mono` 变量，恢复浅色模式选中蓝底高亮、拖拽高亮与等宽元信息标签。
+- **全代码库 10 处同类可滚动纵向 Flex 容器统一加固**：
+  - 统一为 `components.css`（`.ph-body`、`.stage-card`）、`modals-workspaces.css`（`.modal-h` / `.modal-f` / `.modal-b` / `.cfg-pane`、`.td-head` / `.td-body` / `#tdQueueList` / `#tdHistoryList`）与 `tela-canvas.css`（非视频节点 `.tc-node-body`、`.tc-node-top`、`.tc-node-scroll`、`.tc-script-table` / `.tc-shot`、`.tc-ref-list` / `.tc-ref-item`、`.tc-asset-grid`）补充 `flex-shrink: 0` / `min-height: 0` 保护，并修复 RefMod 长名称挤出删除按钮与 `@` 空态提示单行截断。
+
+### 故事板全局音色参考与关闭前端后重连恢复
+- **故事板模式全局音色参考（`<Audio 1..N>`）（[Issue #85](https://github.com/panxxpan/Tela-H3-Studio/issues/85)，感谢 [@jerryYuX](https://github.com/jerryYuX)）**：
+  - 新手与专业模式的故事板全局参考区新增「+ 添加全局音色」按钮与音图混合拖拽上传，展示 `<Audio 1..N>` 紫标卡片并在逐镜提示词 `@` 补全中列出 `<Audio N>`，存在全局音频参考时自动匹配 `Ref2VA` 底座保持多镜音色一致。
+- **单实例后台自动重连与无限画布节点状态恢复（[Issue #87](https://github.com/panxxpan/Tela-H3-Studio/issues/87)，感谢 [@lshilin447-art](https://github.com/lshilin447-art)）**：
+  - `run_tela.py` 启动时优先探测 `17860..17889` 端口上已运行的 Tela Studio 实例（校验 `/api/integrity/status`），直接重连打开原端口工作台并恢复实时任务进度与日志，不再于 `17861` 另起空白实例。
+  - 无限画布再次打开时自动调用 `resumeRunningNodes()`，对本地持久化仍为 `生成中 / 排队中` 的节点向 `/api/queue` 与 `/api/history` 核对并自动恢复实时轮询或回填已完成产物。
+
+### 上游引擎兼容同步
+- **最佳兼容引擎升级至 `sfumato-ai/tela v0.5.25`**：
+  - 将 `BEST_TELA_VERSION` 同步至 `"0.5.25"`（适配 `cu134`/`cu128` 双构建、Spark + Spectral 分块音频修复、运行时热路径修复与 HuggingFace Hub 只读缓存回退）。
+
+---
+
 ## v0.5.5（2026-12-18）
 
 ### Windows 长提示词 `WinError 206` 自动护栏与 Sidecar 处理

@@ -1256,10 +1256,13 @@ export function renderVidDrops() {
 
 export function renderShotsGlobalRefs() {
   const list = Array.isArray(state.video.shotsRefs) ? state.video.shotsRefs : [];
+  let pIdx = 0, aIdx = 0;
   const html = list.map((it, idx) => {
-    const thumb = it.url ? `<img ${thumbAttrs(it.url, it.name)} />` : `<div class="swatch" style="background:#0EA5E9;">图</div>`;
+    const isAud = it.media_type === 'audio' || /\.(wav|mp3|m4a|flac|ogg|aac)$/i.test(it.path || it.name || '');
+    const tag = isAud ? `&lt;Audio ${++aIdx}&gt;` : `&lt;Picture ${++pIdx}&gt;`;
+    const thumb = isAud ? `<div class="swatch" style="background:#7C3AED;">音频</div>` : (it.url ? `<img ${thumbAttrs(it.url, it.name)} />` : `<div class="swatch" style="background:#0EA5E9;">图</div>`);
     return `<div class="ref-chip">
-      <div style="display:flex;align-items:center;gap:7px;min-width:0;">${thumb}<span class="badge b-blue mono">&lt;Picture ${idx + 1}&gt;</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(it.name || _shotBaseName(it.path))}</span></div>
+      <div style="display:flex;align-items:center;gap:7px;min-width:0;">${thumb}<span class="badge b-blue mono">${tag}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" data-i18n-skip>${esc(it.name || _shotBaseName(it.path))}</span></div>
       <button type="button" class="btn btn-sm" onclick="event.stopPropagation();removeShotsGlobalRef(${idx})">×</button>
     </div>`;
   }).join('');

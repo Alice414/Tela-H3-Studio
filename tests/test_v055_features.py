@@ -138,8 +138,8 @@ def _has_metadata_flag(tokens: list[str], value: str) -> bool:
 
 class VersionV055Tests(unittest.TestCase):
     def test_studio_version_is_055(self):
-        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.5")
-        self.assertEqual(core_context.STUDIO_VERSION, "0.5.5")
+        self.assertEqual(studio_app.STUDIO_VERSION, "0.5.6")
+        self.assertEqual(core_context.STUDIO_VERSION, "0.5.6")
 
 
 class WindowsFfmpegAutoSidecarTests(unittest.TestCase):

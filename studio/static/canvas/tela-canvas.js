@@ -4226,6 +4226,46 @@
     applyView();
   }
 
+  async function resumeRunningNodes() {
+    const pendingNodes = state.nodes.filter(
+      n => n?.data && (n.data.status === 'running' || n.data.status === 'queued') && !pollTimers.has(n.id)
+    );
+    if (!pendingNodes.length) return;
+    const queue = await apiJson('/api/queue').catch(() => null);
+    for (const n of pendingNodes) {
+      try {
+        let item = n.data.taskId ? await fetchTaskById(n.data.taskId) : null;
+        if (!item && n.data.taskId && queue) {
+          if (queue.active?.id === n.data.taskId) item = { ...queue.active, status: 'running' };
+          else {
+            const pend = (queue.pending || []).find(x => x?.id === n.data.taskId);
+            if (pend) item = { ...pend, status: 'queued' };
+          }
+        }
+        if (!item) item = await recoverSubmittedTask(n, resolvePrompt(n), false, 1);
+        if (item) {
+          n.data.taskId = item.id || n.data.taskId;
+          const st = String(item.status || '').toLowerCase();
+          if (st === 'done') {
+            applyTaskDone(n, item);
+          } else if (['failed', 'error', 'canceled'].includes(st)) {
+            applyTaskFailed(n, item);
+          } else {
+            n.data.status = st === 'queued' ? 'queued' : 'running';
+            updateNodeStatus(n.id);
+            if (n.data.taskId) pollTask(n.id, n.data.taskId);
+          }
+        } else {
+          n.data.status = 'idle';
+          updateNodeStatus(n.id);
+          saveState();
+        }
+      } catch (e) {
+        console.warn('resumeRunningNodes error', e);
+      }
+    }
+  }
+
   function openCanvas() {
     if (!canvas) buildDom();
     loadState();
@@ -4235,6 +4275,7 @@
     renderAll();
     requestAnimationFrame(() => { applyView(); fitView(); });
     document.getElementById('btnOpenCanvas')?.classList.add('active');
+    void resumeRunningNodes();
     void checkPatchUpdate({ silent: true });
   }
 

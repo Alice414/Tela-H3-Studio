@@ -749,6 +749,7 @@ def compile_video_plan(
         shot_has_refs = bool(
             img_refs
             or vid_refs
+            or aud_refs
             or refmod_entries
             or any(isinstance(sh, dict) and (sh.get("refmod") or sh.get("refmods") or sh.get("ref")) for sh in raw_shots_list)
         )

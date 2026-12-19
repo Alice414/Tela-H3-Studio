@@ -6,6 +6,29 @@ All notable changes to **Tela Studio** are documented in this file.
 
 ---
 
+## v0.5.6 (2026-12-19)
+
+### UI Flex-Shrink Scroll Audit & Searchable LoRA Dropdown Fixes
+- **LoRA Dropdown Multi-Item Clipping Fix ([Issue #88](https://github.com/panxxpan/Tela-H3-Studio/issues/88), thanks [@244972866](https://github.com/244972866))**:
+  - Fixed vertical crushing / garbled appearance of `.ss-opt` rows when 11+ LoRAs exceed `.ss-list`'s `320px` scroll height by adding `flex: 0 0 auto; flex-shrink: 0;` and `min-height: 32px`.
+  - Added bottom-of-viewport upward flipping (`.ss-menu.ss-align-top`), dynamic horizontal/vertical max-dimension clamping, internal `list.scrollTop` navigation without outer page jumps, flush `37px` button alignment with adjacent inputs, and `MutationObserver` `characterData` + `label` mirroring for instant `EN` / `zh-TW` switching.
+  - Defined missing `--blue-bg` and `--mono` CSS variables in `base-layout.css`, restoring Light Mode selected-option highlighting, drag-over backgrounds, and monospace metadata pills.
+- **Full-Codebase Scrollable Flex-Column Hardening**:
+  - Added `flex-shrink: 0` / `min-height: 0` guards across 10 additional scrollable vertical flex containers in `components.css` (`.ph-body`, `.stage-card`), `modals-workspaces.css` (`.modal-h`, `.modal-f`, `.modal-b`, `.cfg-pane`, `.td-head`, `.td-body`, `#tdQueueList`, `#tdHistoryList`), and `tela-canvas.css` (non-video `.tc-node-body`, `.tc-node-top`, `.tc-node-scroll`, `.tc-script-table` / `.tc-shot`, `.tc-ref-list` / `.tc-ref-item`, `.tc-asset-grid`), plus RefMod row filename ellipsis and `@` popover empty-state wrapping.
+
+### Storyboard Global Audio References & Session Reconnect Recovery
+- **Storyboard Global Audio Voice-Consistency References ([Issue #85](https://github.com/panxxpan/Tela-H3-Studio/issues/85), thanks [@jerryYuX](https://github.com/jerryYuX))**:
+  - Added `+ Add Global Audio` (`+ 添加全局音色`) and drag-and-drop audio upload support in Storyboard Global References (Beginner & Pro), displaying `<Audio 1..N>` chips, offering `<Audio N>` in per-shot `@` autocomplete, and automatically selecting `Ref2VA` checkpoints when global audio refs are present.
+- **Single-Instance Backend Reconnect & Infinite Canvas Running-Node Recovery ([Issue #87](https://github.com/panxxpan/Tela-H3-Studio/issues/87), thanks [@lshilin447-art](https://github.com/lshilin447-art))**:
+  - Updated `run_tela.py` to probe `17860..17889` for an already-running Tela Studio instance (`/api/integrity/status` schema check) and re-open the workbench window directly to that live port instead of spawning a blank duplicate server on `17861`.
+  - Added `resumeRunningNodes()` in Infinite Canvas (`openCanvas()`) to automatically reconcile persisted `running` / `queued` nodes against `/api/queue` and `/api/history` and resume live polling.
+
+### Engine Compatibility Sync
+- **Best Compatible Engine -> `sfumato-ai/tela v0.5.25`**:
+  - Updated `BEST_TELA_VERSION` to `"0.5.25"` (tracking `cu134`/`cu128` builds, Spark + Spectral chunked audio fix, runtime hot-path fixes, and read-only HuggingFace Hub cache fallback).
+
+---
+
 ## v0.5.5 (2026-12-18)
 
 ### Windows Long-Prompt `WinError 206` Guard & Sidecar Handling

@@ -11,7 +11,9 @@
   --blue: #2563EB;
   --blue-h: #1D4ED8;
   --blue-s: #EFF6FF;
+  --blue-bg: var(--blue-s);
   --blue-l: #BFDBFE;
+  --mono: "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
   --green: #059669;
   --green-s: #ECFDF5;
   --green-l: #A7F3D0;
@@ -327,6 +329,7 @@ html[data-theme="dark"] {
   --blue: #3B82F6;
   --blue-h: #2563EB;
   --blue-s: rgba(59, 130, 246, 0.17);
+  --blue-bg: rgba(59, 130, 246, 0.20);
   --blue-l: rgba(96, 165, 250, 0.36);
   --green: #10B981;
   --green-s: rgba(16, 185, 129, 0.15);

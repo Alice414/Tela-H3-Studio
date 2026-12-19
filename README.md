@@ -1,8 +1,8 @@
-# Tela Studio v0.5.5
+# Tela Studio v0.5.6
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
-[![Release: v0.5.5](https://img.shields.io/badge/Release-v0.5.5-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
-[![Engine: tela v0.5.24 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.24%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
+[![Release: v0.5.6](https://img.shields.io/badge/Release-v0.5.6-2563EB)](https://github.com/panxxpan/Tela-H3-Studio/releases)
+[![Engine: tela v0.5.25 / main](https://img.shields.io/badge/Best%20Engine-tela%20v0.5.25%20%2F%20main-10B981)](https://github.com/sfumato-ai/tela/releases)
 
 **English** | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md)
 
@@ -23,7 +23,20 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - Switching languages affects presentation only — model identifiers, user prompts, CLI flags, and generation payloads stay 100% identical.
 - See the [localization guide](./docs/I18N.md) for the i18n architecture, `tools/audit_i18n.py` maintenance workflow, and adding new languages.
 
-## What's New in v0.5.5
+## What's New in v0.5.6
+
+- **Searchable LoRA Dropdown Clipping Fix & Full-Codebase Scroll Flex-Shrink Audit ([Issue #88](https://github.com/panxxpan/Tela-H3-Studio/issues/88), thanks [@244972866](https://github.com/244972866))**:
+  - Fixed vertical text crushing / garbled rows when 11+ LoRAs exceed the `.ss-list` scroll height (`flex-shrink: 0` + `min-height: 32px`), added bottom-of-viewport upward flipping (`.ss-align-top`), horizontal/vertical max-dimension clamping, internal list scrolling without outer page jumps, flush `37px` button alignment, live `MutationObserver` i18n mirroring, and restored missing `--blue-bg` / `--mono` CSS tokens.
+  - Hardened 10 additional scrollable `flex-direction: column` containers across the main workbench, modals, task queue/history drawer, and Experimental Infinite Canvas (`.ph-body`, `.stage-card`, `.modal-b`, `.td-body`, `.tc-node-top`, `.tc-node-scroll`, `.tc-script-table`, `.tc-ref-list`), plus RefMod row ellipsis and `@` empty-state wrapping.
+- **Storyboard Global Audio Reference (`<Audio 1..N>`) ([Issue #85](https://github.com/panxxpan/Tela-H3-Studio/issues/85), thanks [@jerryYuX](https://github.com/jerryYuX))**:
+  - Added `+ Add Global Audio` (`+ 添加全局音色`) and drag-and-drop audio support inside Storyboard Global References (Beginner & Pro), displaying `<Audio 1..N>` chips, injecting `<Audio N>` into per-shot `@` autocomplete, and selecting the `Ref2VA` checkpoint automatically when audio references are attached.
+- **Single-Instance Backend Reconnect & Infinite Canvas Running-Node Auto-Recovery ([Issue #87](https://github.com/panxxpan/Tela-H3-Studio/issues/87), thanks [@lshilin447-art](https://github.com/lshilin447-art))**:
+  - Re-launching `run_tela.py` / `启动Tela创作中台.bat` after accidentally closing the frontend window now detects the running Tela Studio instance on `17860..17889` and re-opens the workbench directly to that live port (instead of spawning a blank second server on `17861`), automatically reconnecting task logs & queue progress.
+  - Re-opening Infinite Canvas now automatically reconciles and resumes live polling (`resumeRunningNodes()`) for any persisted `running` or `queued` Canvas nodes.
+- **`sfumato-ai/tela v0.5.25` Engine Compatibility (`BEST_TELA_VERSION = "0.5.25"`)**:
+  - Updated best compatible engine baseline to `tela v0.5.25` (`cu134`/`cu128` builds, Spark + Spectral chunked audio fix, runtime guards & read-only HuggingFace Hub cache fallback).
+
+### Earlier in v0.5.5
 
 - **Windows Long-Prompt / Storyboard `WinError 206` Guard ([Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80), thanks [@mytoop](https://github.com/mytoop))**:
   - Automatically switches `--metadata embed` to `--metadata sidecar` on Windows when long prompts or storyboards would overflow FFmpeg's command-line limit during final MP4 muxing, with clean staged/temp `.json` sidecar handling and clear UI notices.
@@ -102,11 +115,11 @@ Tela Studio is an unofficial local web workbench for [sfumato-ai/tela](https://g
 - **Disk Space**: 40 GB+ free space for models (4-bit Qwen3-VL & Viggle INT4 cut footprint roughly in half; existing ComfyUI models can be reused read-only via zero-space discovery in **Settings** / **Models**).
 - **System Memory**: On machines with 32 GB RAM or less, set a 45–65 GB Windows page file (or Linux swap) on SSD. Tela Studio reads real available commit memory (`/proc/meminfo` on Linux) and VRAM for live OOM protection.
 - **Python**: Python 3.9+ (on Windows, portable Python 3.12 is downloaded automatically on first launch if missing).
-- **Tela Engine**: Download the Windows (`tela-windows-x86_64-cu134.zip` / `cu128`) or Linux (`tela-linux-x86_64-cu134.tar.gz` / `cu128`) build from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** / **TaoMate-RefVSR** upscaling) and extract it. Best compatible with **tela v0.5.24 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
+- **Tela Engine**: Download the Windows (`tela-windows-x86_64-cu134.zip` / `cu128`) or Linux (`tela-linux-x86_64-cu134.tar.gz` / `cu128`) build from [tela Releases](https://github.com/sfumato-ai/tela/releases) (or build upstream `main` for native **RelayVSR** / **SeedVR2** / **TaoMate-RefVSR** upscaling) and extract it. Best compatible with **tela v0.5.25 / main** (backward compatible with `v0.5.1+` via automatic L0 version gating).
 
 ## Installation
 
-1. Download the single unified Windows + Linux archive `Tela-H3-Studio-v0.5.5.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
+1. Download the single unified Windows + Linux archive `Tela-H3-Studio-v0.5.6.zip` from [Releases](https://github.com/panxxpan/Tela-H3-Studio/releases) (or click **Code → Download ZIP**) and extract it.
 2. Copy `studio/`, `run_tela.py`, `启动Tela创作中台.bat`, and `启动Tela创作中台.sh` into your extracted `tela` folder alongside `bin`:
 
    ```text
@@ -151,7 +164,7 @@ Thank you to the community members and upstream authors who helped shape Tela St
 
 - **[@helloHub1212](https://github.com/helloHub1212)** — Contributed Linux bootstrap & runtime support (`启动Tela创作中台.sh`, `studio/bootstrap.sh`, POSIX binary/library/dialog discovery) landed in `v0.5.4` ([PR #9](https://github.com/panxxpan/Tela-H3-Studio/pull/9)).
 - **[@Alice414](https://github.com/Alice414)** — Contributed the Experimental Infinite Canvas (Beta) workspace & media export route in `v0.5.4` ([PR #69](https://github.com/panxxpan/Tela-H3-Studio/pull/69)), and light-theme form control & `globalThis.__telaState` AI prompt expansion fixes, author attribution & non-commercial notice, and the experimental Infinite Canvas independent patch checker, SHA-256 verified updater & one-click rollback in `v0.5.5` ([PR #79](https://github.com/panxxpan/Tela-H3-Studio/pull/79), [PR #81](https://github.com/panxxpan/Tela-H3-Studio/pull/81), [PR #83](https://github.com/panxxpan/Tela-H3-Studio/pull/83), [PR #84](https://github.com/panxxpan/Tela-H3-Studio/pull/84)).
-- **[@244972866](https://github.com/244972866)** & **[@omnipotence0101](https://github.com/omnipotence0101)** — Suggested persistent Stage Preview / Recent Gallery privacy collapse + wide single-line LoRA dropdowns ([Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77)) and reported the stale Chinese README multi-LoRA button label ([Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78)) resolved in `v0.5.5`.
+- **[@244972866](https://github.com/244972866)**, **[@jerryYuX](https://github.com/jerryYuX)**, **[@lshilin447-art](https://github.com/lshilin447-art)** & **[@omnipotence0101](https://github.com/omnipotence0101)** — Reported searchable LoRA multi-item vertical clipping ([Issue #88](https://github.com/panxxpan/Tela-H3-Studio/issues/88)), proposed Storyboard global audio voice-consistency references ([Issue #85](https://github.com/panxxpan/Tela-H3-Studio/issues/85)), reported closed-frontend reconnect & running-node recovery ([Issue #87](https://github.com/panxxpan/Tela-H3-Studio/issues/87)) resolved in `v0.5.6`, as well as persistent Stage Preview / Recent Gallery collapse ([Issue #77](https://github.com/panxxpan/Tela-H3-Studio/issues/77)) and Chinese README wording sync ([Issue #78](https://github.com/panxxpan/Tela-H3-Studio/issues/78)) in `v0.5.5`.
 - **[@pokedo0](https://github.com/pokedo0)** — Contributed main stage collapsible prompt, compact 2-tier parameter grid, and `19x19` SVG gallery star badge in `v0.5.4` ([PR #73](https://github.com/panxxpan/Tela-H3-Studio/pull/73)), as well as earlier PRs in `v0.5.1`, `v0.4.15`, and `v0.4.11`.
 - **[@Weller2018](https://github.com/Weller2018)**, **[@yangbiaoliu](https://github.com/yangbiaoliu)**, **[@EclosionY](https://github.com/EclosionY)**, **[@kevinegf](https://github.com/kevinegf)**, and **[@mytoop](https://github.com/mytoop)** — Reported Multi-Ref FL2VA anchors, Swap background `<Subject 2>` isolation, Unlimited VRAM budget tier, Swap watch-prompt FFmpeg scaling/logging, and Win32 Error 206 `-filter_complex_script` (`v0.5.4`, [Issue #74](https://github.com/panxxpan/Tela-H3-Studio/issues/74)) + auto `--metadata sidecar` guard (`v0.5.5`, [Issue #80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)) ([Issues #66](https://github.com/panxxpan/Tela-H3-Studio/issues/66), [#70](https://github.com/panxxpan/Tela-H3-Studio/issues/70), [#71](https://github.com/panxxpan/Tela-H3-Studio/issues/71), [#72](https://github.com/panxxpan/Tela-H3-Studio/issues/72), [#74](https://github.com/panxxpan/Tela-H3-Studio/issues/74), [#80](https://github.com/panxxpan/Tela-H3-Studio/issues/80)).
 - **[@fivemz](https://github.com/fivemz)** — Contributed `1MP–16MP` & source aspect/pixel follow-reference, upscale comparison & lightbox zoom, dialogue highlighting, image caption language sync, steps/elapsed readout, and Model Manager dependency highlighting landed in `v0.5.3` ([PR #54](https://github.com/panxxpan/Tela-H3-Studio/pull/54)–[#59](https://github.com/panxxpan/Tela-H3-Studio/pull/59)).

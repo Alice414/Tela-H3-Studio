@@ -1605,7 +1605,7 @@
   "action.close": "Close",
   "console.started": "Started",
   "console.keep_open": "Keep this background window open; close the browser to exit",
-  "bootstrap.title": "Tela Studio · MiniMax-H3 Workbench v0.5.5",
+  "bootstrap.title": "Tela Studio · MiniMax-H3 Workbench v0.5.6",
   "bootstrap.python_missing": "[Setup] Python 3.9+ not found. Downloading official portable Python 3.12 (11MB) from the Huawei mirror...",
   "bootstrap.download_source": "  -> Download source: {0}",
   "bootstrap.fallback": "  -> Switching to fallback source...",
@@ -5542,5 +5542,15 @@
   "备份名称无效，已中止回滚。": "Invalid backup name; rollback aborted.",
   "找不到指定的画布补丁备份。": "Specified canvas patch backup not found.",
   "找不到画布补丁备份压缩包，无法回滚。": "Canvas patch backup archive not found; cannot roll back.",
-  "正在恢复备份的画布文件…": "Restoring backed-up canvas files..."
+  "正在恢复备份的画布文件…": "Restoring backed-up canvas files...",
+  "全局参考图 / 音色（角色底图 · 跨镜音色一致性）": "Global References / Voice (Character Images · Cross-Shot Voice Consistency)",
+  "+ 添加全局音色": "+ Add Global Voice",
+  "添加全局音色": "Add Global Voice",
+  "全局音色": "Global Voice",
+  "角色底图": "Character Reference",
+  "跨镜音色一致性": "Cross-Shot Voice Consistency",
+  "该上传框仅支持图片或音频文件": "This upload slot accepts image or audio files only",
+  "全局音色参考最多支持 16 条": "Up to 16 global voice references are supported",
+  "全局音色参考最多支持": "Global voice references support up to",
+  "条": "items"
 }

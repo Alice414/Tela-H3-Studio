@@ -221,7 +221,7 @@ function createFrontendEnv() {
 test('Deliverable 1: compat polyfills, 8s boot watchdog & resilient openModal', async () => {
   const html = read('studio/static/index.html');
   const compatIdx = html.indexOf('<script data-compat-init>');
-  const i18nIdx = html.indexOf('<script src="/static/i18n.js?v=0.5.5">');
+  const i18nIdx = html.indexOf('<script src="/static/i18n.js?v=0.5.6">');
   assert.ok(compatIdx > 0 && compatIdx < i18nIdx, 'compat script must load before i18n.js');
 
   const compatCode = html.match(/<script data-compat-init>([\s\S]*?)<\/script>/)[1];
@@ -472,7 +472,7 @@ test('Deliverable 6: swap <Picture 2..7> roles, sceneNote, payload, AI watch/pol
 
 test('v0.5.4 anti-resale notice, non-dismissible integrity alarm, 403 intercept & v0.5.22 controls', async () => {
   const html = read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.5.5</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.5.6</title>'));
   assert.ok(html.includes('id="topOfficialBadge"'));
   assert.ok(html.includes('id="officialNoticeModal"'));
   assert.ok(html.includes('id="integrityAlarmModal"'));
@@ -491,7 +491,7 @@ test('v0.5.4 anti-resale notice, non-dismissible integrity alarm, 403 intercept 
   assert.ok(html.includes('⭐ 点亮 Star'));
   assert.ok(html.includes('✓ 校验通过'));
   assert.ok(html.includes('id="officialAuthorAvatar"'));
-  assert.ok(html.includes('/static/assets/author_avatar.png?v=0.5.5'));
+  assert.ok(html.includes('/static/assets/author_avatar.png?v=0.5.6'));
   assert.ok(html.includes('https://space.bilibili.com/89585027'));
   assert.ok(html.includes('https://xhslink.com/o/1JMscTuyXQg'));
   assert.ok(html.includes('https://github.com/panxxpan/Tela-H3-Studio'));
@@ -991,7 +991,7 @@ test('v0.5.4 UI: PR #73 compact stage params, collapsible prompt, 19x19 star & i
   assert.ok(html.includes('/home/user/Tela_Models'));
   assert.ok(html.includes('物理总显存 − 系统/桌面占用 − 安全缓冲'));
   assert.ok(html.includes('正在核对本机 Tela 引擎与最佳兼容版本...'));
-  assert.ok(html.includes('id="updTelaBest" data-i18n-skip>v0.5.24</code>'));
+  assert.ok(html.includes('id="updTelaBest" data-i18n-skip>v0.5.25</code>'));
 
   // Populate models with TaoMate-RefVSR and check gating on <0.5.24 vs 0.5.24
   ctx.appStatus = {
@@ -1347,5 +1347,174 @@ test('v0.5.5 UI: globalThis.__telaState, collapsible stage/gallery persistence, 
   assert.equal(ssWrap.classList.contains('open'), true);
   assert.equal(ssMenu.classList.contains('ss-align-right'), false);
 });
+
+test('UI audit: flex-shrink scroll hardening, CSS tokens, 30-LoRA ss-align-top flip & selective i18n-skip', () => {
+  const cssBase = read('studio/static/css/base-layout.css');
+  const cssComp = read('studio/static/css/components.css');
+  const cssModals = read('studio/static/css/modals-workspaces.css');
+  const cssCanvas = read('studio/static/canvas/tela-canvas.css');
+
+  // 1. Missing design tokens defined in base-layout.css
+  assert.match(cssBase, /--blue-bg:\s*var\(--blue-s\);/);
+  assert.match(cssBase, /--mono:\s*"Cascadia Mono"/);
+
+  // 2. Scrollable flex-column containers prevent child vertical crushing
+  assert.match(cssComp, /\.ss-list\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssComp, /\.ss-opt\s*\{[^}]*flex-shrink:\s*0;[^}]*min-height:\s*32px;/);
+  assert.match(cssComp, /\.ss-menu\.ss-align-top\s*\{[^}]*bottom:\s*calc\(100% \+ 4px\);/);
+  assert.match(cssComp, /\.ph-body\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssComp, /\.stage-card\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssModals, /\.modal-b\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssModals, /\.td-body\s*>\s*\*,[^{]*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssModals, /\.ref-pop\s+\.ri\.off\s+\.nm\s*\{[^}]*white-space:\s*normal;/);
+  assert.match(cssCanvas, /\.tc-node:not\(\[data-node-type="video"\]\)\s+\.tc-node-body\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssCanvas, /\.tc-node-top\s*>\s*\*\s*,\s*\.tc-node-scroll\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssCanvas, /\.tc-shot\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssCanvas, /\.tc-ref-item\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(cssCanvas, /\.tc-asset-grid\s*\{[^}]*min-height:\s*0;/);
+
+  // 3. 30-LoRA searchable select: upward flip (ss-align-top), maxHeight clamp, selective data-i18n-skip & MutationObserver
+  const env = createFrontendEnv();
+  const { ctx, doc } = env;
+  const observed = [];
+  ctx.MutationObserver = class MockMutationObserver {
+    constructor(cb) { this.cb = cb; }
+    observe(target, opts) { observed.push({ target, opts, cb: this.cb }); }
+    disconnect() {}
+  };
+
+  ctx.innerWidth = 1280;
+  ctx.innerHeight = 700;
+  const host = doc.createElement('div');
+  const sel = doc.createElement('select');
+  sel.id = 'pvLoraAudit30';
+
+  const optAuto = doc.createElement('option');
+  optAuto.value = 'auto';
+  optAuto.textContent = '自动匹配推荐 LoRA';
+  optAuto.selected = true;
+  sel.appendChild(optAuto);
+
+  const optNone = doc.createElement('option');
+  optNone.value = 'none';
+  optNone.textContent = '不使用 LoRA（原生去噪）';
+  sel.appendChild(optNone);
+
+  const grpGood = doc.createElement('optgroup');
+  grpGood.label = '✓ 匹配当前底座';
+  for (let i = 1; i <= 25; i++) {
+    const o = doc.createElement('option');
+    o.value = `lora_pack_sample_${String(i).padStart(2, '0')}_fp16.safetensors`;
+    o.textContent = `${o.value} (1.20G)`;
+    o.setAttribute('data-i18n-skip', '');
+    grpGood.appendChild(o);
+  }
+  sel.appendChild(grpGood);
+
+  const grpBad = doc.createElement('optgroup');
+  grpBad.label = '⚠ 跨线 LoRA（非 FL2VA）';
+  for (let i = 1; i <= 5; i++) {
+    const o = doc.createElement('option');
+    o.value = `other_branch_lora_${i}.safetensors`;
+    o.textContent = `${o.value} (0.85G)`;
+    o.disabled = true;
+    o.setAttribute('data-i18n-skip', '');
+    grpBad.appendChild(o);
+  }
+  sel.appendChild(grpBad);
+  sel.value = 'auto';
+  Object.defineProperty(sel, 'options', {
+    get: () => [optAuto, optNone, ...grpGood.children, ...grpBad.children],
+  });
+  Object.defineProperty(sel, 'selectedOptions', {
+    get: () => sel.options.filter(o => o.value === sel.value),
+  });
+  host.appendChild(sel);
+
+  ctx.enhanceSearchSelect(sel);
+  const wrap = host.querySelector('.ss-wrap');
+  const btn = wrap.querySelector('.ss-btn');
+  const btnTxt = wrap.querySelector('.ss-btn-txt');
+  const menu = wrap.querySelector('.ss-menu');
+  const list = wrap.querySelector('.ss-list');
+
+  // Button text preserves data-i18n-skip so i18n translates underlying <option> and MutationObserver mirrors it
+  assert.equal(btnTxt.hasAttribute('data-i18n-skip'), true);
+  assert.equal(btnTxt.textContent, '自动匹配推荐 LoRA');
+
+  // Near bottom of viewport -> flips upward (ss-align-top) and clamps list maxHeight if needed
+  btn.getBoundingClientRect = () => ({ left: 260, right: 520, top: 610, bottom: 647 });
+  menu.getBoundingClientRect = () => ({ left: 260, right: 780, top: 651, bottom: 1010 });
+  btn.dispatchEvent(new ctx.Event('click'));
+  assert.equal(wrap.classList.contains('open'), true);
+  assert.equal(menu.classList.contains('ss-align-top'), true);
+
+  // Verify 32 rendered options + 2 optgroup headers; mirrored DOM elements carry data-i18n-skip
+  const opts = list.querySelectorAll('.ss-opt');
+  const grps = list.querySelectorAll('.ss-grp');
+  assert.equal(opts.length, 32);
+  assert.equal(grps.length, 2);
+  assert.equal(grps[0].hasAttribute('data-i18n-skip'), true);
+  assert.equal(opts[0].hasAttribute('data-i18n-skip'), true);
+  assert.equal(opts[2].hasAttribute('data-i18n-skip'), true);
+
+  // Language switch updating <option> text or <optgroup label> propagates via MutationObserver
+  const obsEntry = observed.find(x => x.target === sel);
+  assert.ok(obsEntry && obsEntry.opts.characterData === true);
+  assert.ok(obsEntry.opts.attributeFilter.includes('label'));
+  optAuto.textContent = 'Auto-match recommended LoRA';
+  grpGood.label = '✓ Matches current checkpoint';
+  obsEntry.cb();
+  assert.equal(btnTxt.textContent, 'Auto-match recommended LoRA');
+  assert.equal(list.querySelectorAll('.ss-grp')[0].textContent, '✓ Matches current checkpoint');
+
+  // 4. renderRefmodModalExisting truncates long names without pushing delete button off-row
+  ctx.appStatus = { models: { available_refmods: [{ name: 'very_long_refmod_character_turnaround_v2', concept: 'character', size_mb: 12.4, from_fallback: false }] } };
+  ctx.renderRefmodModalExisting();
+  const rmHtml = doc.getElementById('rmExistingList').innerHTML;
+  assert.ok(rmHtml.includes('text-overflow:ellipsis'));
+  assert.ok(rmHtml.includes('flex-shrink:0'));
+});
+
+test('v0.5.6 UI: Storyboard global audio reference (<Audio 1>) & Infinite Canvas resumeRunningNodes recovery', async () => {
+  const html = read('studio/static/index.html');
+  assert.ok(html.includes("pickFile('shotsGlobalAudio')"));
+  assert.ok(html.includes('v0.5.6'));
+  assert.ok(html.includes('v0.5.25'));
+
+  const env = createFrontendEnv();
+  const { ctx, doc } = env;
+  ctx.state.video.shotsRefs = [];
+  ctx.applyUploadedFile('shotsGlobalRef', { path: 'uploads/hero.png', url: '/outputs/hero.png', orig_name: 'hero.png', media_type: 'image' });
+  ctx.applyUploadedFile('shotsGlobalAudio', { path: 'uploads/voice.wav', url: '/outputs/voice.wav', orig_name: 'voice.wav', media_type: 'audio' });
+  assert.equal(ctx.state.video.shotsRefs.length, 2);
+  assert.equal(ctx.state.video.shotsRefs[1].media_type, 'audio');
+
+  const listHtml = doc.getElementById('pShotsGlobalRefsList').innerHTML;
+  assert.ok(listHtml.includes('&lt;Picture 1&gt;'), listHtml);
+  assert.ok(listHtml.includes('&lt;Audio 1&gt;'), listHtml);
+  assert.ok(listHtml.includes('voice.wav'), listHtml);
+
+  // @ autocomplete inside a Storyboard shot card includes both <Picture 1> and <Audio 1>
+  const shotTa = doc.createElement('textarea');
+  shotTa.dataset.shotIdx = '0';
+  ctx.state.video.shots = [{ prompt: 'Shot 1', seconds: 5 }];
+  const cands = ctx.getRefCandidatesForInput(shotTa);
+  assert.ok(cands.some(c => c.tag === '<Picture 1>' && c.kind === 'image'));
+  assert.ok(cands.some(c => c.tag === '<Audio 1>' && c.kind === 'audio'));
+
+  // File drop acceptance for shotsGlobalAudio & shotsGlobalRef
+  assert.equal(ctx.acceptDroppedFile('shotsGlobalAudio', { name: 'voice.wav', type: 'audio/wav' }), '');
+  assert.notEqual(ctx.acceptDroppedFile('shotsGlobalAudio', { name: 'hero.png', type: 'image/png' }), '');
+  assert.equal(ctx.acceptDroppedFile('shotsGlobalRef', { name: 'voice.mp3', type: 'audio/mpeg' }), '');
+  assert.equal(ctx.acceptDroppedFile('shotsGlobalRef', { name: 'hero.png', type: 'image/png' }), '');
+
+  // Infinite Canvas resumeRunningNodes reconciles persisted running node on openCanvas()
+  const canvasSrc = read('studio/static/canvas/tela-canvas.js');
+  assert.ok(canvasSrc.includes('async function resumeRunningNodes()'));
+  assert.ok(canvasSrc.includes('void resumeRunningNodes();'));
+});
+
+
 
 
