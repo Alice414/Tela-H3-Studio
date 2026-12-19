@@ -28,8 +28,27 @@ _SYSTEM_PROXY_CACHE: dict[str, str] | None = None
 from studio.core.context import OUTPUT_DIR, ROOT_DIR, app_attr
 from studio.core.integrity_guard import PROTECTED_RELATIVE_PATHS
 
-MANIFEST_URL = (
-    "https://raw.githubusercontent.com/Alice414/tela-infinite-canvas/main/patch-manifest.json"
+PATCH_REPO_OWNER = "Alice414"
+PATCH_REPO_NAME = "tela-infinite-canvas"
+PATCH_REPO_BRANCH = "main"
+PATCH_MANIFEST_PATH = "patch-manifest.json"
+PATCH_ASSET_DIR = "patches"
+
+# 镜像配置文件（位于补丁白名单前缀内，可随画布补丁下发）。
+# 后端优先读取该文件中的清单源与资产模板；文件缺失或损坏时回退到下方内置默认。
+MIRROR_CONFIG_REL = "studio/static/canvas/patch-mirrors.json"
+
+_DEFAULT_MANIFEST_URLS: tuple[str, ...] = (
+    f"https://raw.githubusercontent.com/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}/{PATCH_REPO_BRANCH}/{PATCH_MANIFEST_PATH}",
+    f"https://cdn.jsdelivr.net/gh/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}@{PATCH_REPO_BRANCH}/{PATCH_MANIFEST_PATH}",
+    f"https://cdn.statically.io/gh/{PATCH_REPO_OWNER}/{PATCH_REPO_NAME}/{PATCH_REPO_BRANCH}/{PATCH_MANIFEST_PATH}",
+)
+
+# 占位符：{owner} {repo} {branch} {asset_dir} {file} {rel}
+_DEFAULT_ASSET_TEMPLATES: tuple[str, ...] = (
+    "https://cdn.jsdelivr.net/gh/{owner}/{repo}@{branch}/{asset_dir}/{file}",
+    "https://cdn.statically.io/gh/{owner}/{repo}/{branch}/{asset_dir}/{file}",
+    "https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{asset_dir}/{file}",
 )
 
 ALLOWED_PREFIXES: tuple[str, ...] = ("studio/static/canvas/",)
@@ -43,6 +62,8 @@ ALLOWED_DOWNLOAD_HOSTS: frozenset[str] = frozenset({
     "release-assets.githubusercontent.com",
     "raw.githubusercontent.com",
     "codeload.github.com",
+    "cdn.jsdelivr.net",
+    "cdn.statically.io",
 })
 ALLOWED_SUFFIXES: frozenset[str] = frozenset({
     ".js", ".css", ".json", ".svg", ".png", ".jpg", ".jpeg", ".webp",
@@ -213,18 +234,52 @@ def get_status() -> dict[str, Any]:
         return {**_state, "asset_stamp": get_canvas_asset_stamp()}
 
 
+_mirror_config_cache: dict[str, Any] | None = None
+_mirror_config_loaded = False
+
+
+def _load_mirror_config() -> dict[str, Any] | None:
+    global _mirror_config_cache, _mirror_config_loaded
+    if _mirror_config_loaded:
+        return _mirror_config_cache
+    _mirror_config_loaded = True
+    _mirror_config_cache = None
+    cfg_path = Path(ROOT_DIR).resolve() / MIRROR_CONFIG_REL
+    try:
+        if cfg_path.is_file():
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                _mirror_config_cache = data
+    except Exception:
+        _mirror_config_cache = None
+    return _mirror_config_cache
+
+
+def _manifest_urls() -> list[str]:
+    cfg = _load_mirror_config()
+    if cfg and isinstance(cfg.get("manifest_urls"), list) and cfg["manifest_urls"]:
+        return [str(u).strip() for u in cfg["manifest_urls"] if str(u).strip()]
+    return list(_DEFAULT_MANIFEST_URLS)
+
+
 def _fetch_manifest() -> dict[str, Any]:
-    resp = requests.get(
-        MANIFEST_URL,
-        headers={"User-Agent": "Tela-Canvas-Patch-Updater"},
-        timeout=12,
-        proxies=_proxies(),
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    if not isinstance(data, dict):
-        raise ValueError("补丁清单 JSON 结构无效。")
-    return data
+    last_error: Exception | None = None
+    for url in _manifest_urls():
+        try:
+            resp = requests.get(
+                url,
+                headers={"User-Agent": "Tela-Canvas-Patch-Updater"},
+                timeout=12,
+                proxies=_proxies(),
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if not isinstance(data, dict):
+                raise ValueError("补丁清单 JSON 结构无效。")
+            return data
+        except Exception as exc:
+            last_error = exc
+    raise last_error or RuntimeError("无法连接补丁清单源。")
 
 
 def _check_compatibility(manifest: dict[str, Any]) -> tuple[bool, str]:
@@ -258,12 +313,40 @@ def _validate_download_url(url: str) -> str:
     cleaned = (url or "").strip()
     parsed = urlparse(cleaned)
     if parsed.scheme != "https" or (parsed.hostname or "").lower() not in ALLOWED_DOWNLOAD_HOSTS:
-        raise ValueError("补丁包下载地址不受信任，仅允许 GitHub 官方 HTTPS 地址。")
+        raise ValueError("补丁包下载地址不受信任，仅允许官方 GitHub 或已登记的静态镜像 HTTPS 地址。")
     return cleaned
 
 
-def _download(url: str, dst: Path, expected_total: int = 0) -> None:
-    url = _validate_download_url(url)
+def _asset_url_candidates(version: str, fallback_url: str) -> list[str]:
+    file_name = f"canvas-patch-v{version}.zip"
+    rel = f"{PATCH_ASSET_DIR}/{file_name}"
+    cfg = _load_mirror_config()
+    templates = _DEFAULT_ASSET_TEMPLATES
+    if cfg and isinstance(cfg.get("asset_templates"), list) and cfg["asset_templates"]:
+        templates = tuple(str(t).strip() for t in cfg["asset_templates"] if str(t).strip())
+
+    candidates: list[str] = []
+    for tpl in templates:
+        try:
+            candidates.append(
+                tpl.format(
+                    owner=PATCH_REPO_OWNER,
+                    repo=PATCH_REPO_NAME,
+                    branch=PATCH_REPO_BRANCH,
+                    asset_dir=PATCH_ASSET_DIR,
+                    file=file_name,
+                    rel=rel,
+                )
+            )
+        except Exception:
+            continue
+    fallback = (fallback_url or "").strip()
+    if fallback and fallback not in candidates:
+        candidates.append(fallback)
+    return candidates
+
+
+def _download_one(url: str, dst: Path, expected_total: int = 0) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_suffix(".zip.part")
     done = 0
@@ -287,6 +370,19 @@ def _download(url: str, dst: Path, expected_total: int = 0) -> None:
                 pct = int(done * 100 / total) if total > 0 else 0
                 _set_state(phase="downloading", pct=pct, message=f"正在下载补丁包… {done // 1024} KB")
     tmp.replace(dst)
+
+
+def _download(urls: list[str], dst: Path, expected_total: int = 0) -> None:
+    last_error: Exception | None = None
+    for raw in urls:
+        try:
+            url = _validate_download_url(raw)
+            _download_one(url, dst, expected_total)
+            return
+        except Exception as exc:
+            last_error = exc
+            dst.with_suffix(".zip.part").unlink(missing_ok=True)
+    raise last_error or RuntimeError("补丁包下载失败。")
 
 
 def _validate_archive(archive: Path, expected_sha: str, allowed_files: set[str]) -> dict[str, Any]:
@@ -480,6 +576,66 @@ def list_backups() -> list[dict[str, Any]]:
     return out
 
 
+_AUTO_LOCK = threading.Lock()
+_AUTO_STARTED = False
+
+
+def _read_local_version() -> str:
+    """Read the hard-coded patch version from the installed canvas js."""
+    js = Path(ROOT_DIR).resolve() / "studio/static/canvas/tela-canvas.js"
+    try:
+        text = js.read_text(encoding="utf-8", errors="replace")
+        match = re.search(r"PATCH_CURRENT_VERSION\s*=\s*['\"]([^'\"]+)['\"]", text)
+        return match.group(1).strip().lstrip("vV") if match else ""
+    except Exception:
+        return ""
+
+
+def auto_update_on_startup() -> dict[str, Any]:
+    """Background entry triggered after the web service starts.
+
+    Fetches the manifest through the configured mirror sources, compares the
+    remote latest version with the locally installed canvas version, and only
+    runs the existing install flow when the remote is newer. Offline,
+    unreachable, or incompatible cases are skipped silently and never raised
+    into the startup path.
+    """
+    global _AUTO_STARTED
+    with _AUTO_LOCK:
+        if _AUTO_STARTED:
+            return {"ok": True, "auto": True, "skipped": True, "reason": "already_started"}
+        _AUTO_STARTED = True
+
+    if _state.get("phase") in ("downloading", "validating", "backup", "applying"):
+        return {"ok": True, "auto": True, "skipped": True, "reason": "install_in_progress"}
+
+    try:
+        manifest = _fetch_manifest()
+        compatible, reason = _check_compatibility(manifest)
+        if not compatible:
+            _set_state(phase="done", ok=False, message=f"启动自动检查跳过：{reason}", error=reason)
+            return {"ok": False, "auto": True, "skipped": True, "reason": reason}
+
+        remote = str(manifest.get("latest_version") or "").replace("v", "").strip()
+        local = _read_local_version()
+        cmp = _compare(remote, local) if remote and local else None
+        if cmp is not None and cmp <= 0:
+            _set_state(
+                phase="done",
+                ok=True,
+                message=f"画布已是最新 v{local or remote}，无需更新。",
+                version=local or remote,
+            )
+            return {"ok": True, "auto": True, "skipped": True, "reason": "up_to_date", "version": local or remote}
+
+        result = install_patch()
+        result["auto"] = True
+        return result
+    except Exception as exc:
+        _set_state(phase="error", pct=0, ok=False, error=str(exc), message=f"启动自动检查未完成：{exc}")
+        return {"ok": False, "auto": True, "skipped": True, "error": str(exc)}
+
+
 def _install_worker() -> None:
     try:
         install_patch()
@@ -517,16 +673,16 @@ def install_patch() -> dict[str, Any]:
         asset_url = str(manifest.get("asset_url") or "").strip()
         expected_sha = str(manifest.get("expected_sha256") or manifest.get("sha256") or "").strip()
         allowed_files = _allowed_file_set(manifest)
-        if not asset_url:
-            raise ValueError("补丁清单尚未提供可下载的补丁包，暂不能安装。")
-        asset_url = _validate_download_url(asset_url)
+        if not version:
+            raise ValueError("补丁清单缺少版本号，暂不能安装。")
+        asset_urls = _asset_url_candidates(version, asset_url)
         if not expected_sha:
             raise ValueError("补丁包缺少 SHA-256 校验值，安全起见已拒绝安装。")
 
         paths = _paths()
         archive = paths["downloads"] / f"canvas-patch-v{version}.zip"
         _set_state(phase="downloading", pct=0, message="正在下载补丁包…", version=version)
-        _download(asset_url, archive)
+        _download(asset_urls, archive)
 
         _set_state(phase="validating", pct=80, message="正在校验补丁包完整性与文件白名单…")
         info = _validate_archive(archive, expected_sha, allowed_files)
